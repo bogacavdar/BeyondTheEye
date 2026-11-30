@@ -300,10 +300,11 @@ func _aries_variant() -> void:
 		"leaper":
 			max_hp = 80.0
 			attacks = [
-				{"name": "claw", "shape": "fan", "min": 0.0, "max": 1.9, "windup": 0.45, "act": 0.12, "recover": 0.5,
-					"dmg": 12.0, "reach": 2.1, "arc": 90.0, "parry": true, "cd": 1.0, "weight": 1.0},
-				{"name": "ramcharge", "shape": "line", "min": 3.0, "max": 9.5, "windup": 0.8, "act": 0.75, "recover": 0.45,
-					"dmg": 20.0, "reach": 8.5, "arc": 0.0, "parry": false, "cd": 3.5, "weight": 2.0},
+				# Hırçın Koç: öğrenme bölgesinde fazla agresifti (CEO) — daha seyrek, daha okunur, daha hafif
+				{"name": "claw", "shape": "fan", "min": 0.0, "max": 1.9, "windup": 0.6, "act": 0.12, "recover": 0.65,
+					"dmg": 10.0, "reach": 2.1, "arc": 90.0, "parry": true, "cd": 1.7, "weight": 1.0},
+				{"name": "ramcharge", "shape": "line", "min": 3.0, "max": 9.5, "windup": 1.05, "act": 0.75, "recover": 0.7,
+					"dmg": 15.0, "reach": 8.5, "arc": 0.0, "parry": false, "cd": 5.5, "weight": 1.0},
 			]
 		"brute":
 			max_hp = 200.0

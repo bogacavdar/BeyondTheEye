@@ -337,7 +337,21 @@ func _held(a: String) -> bool:
 	return bool(_pad_now.get(a, false))
 
 
+## Oda değişiminde kapıdan geçerken basılı olan tuşlar (ör. E) yeni odada yetenek atmasın:
+## kahraman doğduğunda basılı olan eylemler bırakılana kadar yok sayılır.
+var _spawn_held := {}
+var _spawn_checked := false
+
 func _jp(a: String) -> bool:
+	if not _spawn_checked:
+		_spawn_checked = true
+		for act in ["fire", "heavy", "skill_1", "skill_2", "skill_3", "dash", "parry", "interact"]:
+			if InputMap.has_action(act) and Input.is_action_pressed(act):
+				_spawn_held[act] = true
+	if _spawn_held.has(a):
+		if Input.is_action_pressed(a) or Input.is_action_just_pressed(a):
+			return false
+		_spawn_held.erase(a)
 	if pad_dev < 0:
 		return Input.is_action_just_pressed(a)
 	return bool(_pad_now.get(a, false)) and not bool(_pad_prev.get(a, false))

@@ -64,6 +64,7 @@ static func _raw_kit(id: String) -> Dictionary:
 				"color": Color(0.75, 0.82, 1.0),
 				"combo": _combo(210.0, 3.1, [11.0, 11.0, 22.0], [0.1, 0.09, 0.28], [2.0, 2.0, 3.5], [5.0, 5.0, 10.0]),
 				"heavy": {"wind": 0.35, "act": 0.16, "rec": 0.45, "dmg": 22.0, "arc": 360.0, "range": 3.7, "kb": 11.0, "a0": 0.0, "a1": TAU, "step": 0.0, "finisher": true},
+				"heavy_cd": 2.0,
 				"skills": [
 					{"name": "CRESCENT REAP", "cd": 6.0, "type": "boomerang", "dmg": 14.0, "range": 9.0},
 					{"name": "LUNAR TIDE", "cd": 10.0, "type": "vortex", "radius": 4.0, "dmg": 4.0, "duration": 2.5, "max_range": 8.0},
@@ -75,6 +76,7 @@ static func _raw_kit(id: String) -> Dictionary:
 				"color": Color(1.0, 0.75, 0.3),
 				"combo": _combo(130.0, 2.5, [17.0, 17.0, 32.0], [0.16, 0.1, 0.38], [2.0, 2.0, 3.0], [7.0, 7.0, 14.0]),
 				"heavy": {"wind": 0.45, "act": 0.14, "rec": 0.5, "dmg": 30.0, "arc": 360.0, "range": 3.2, "kb": 14.0, "a0": 0.0, "a1": TAU, "step": 0.0, "finisher": true},
+				"heavy_cd": 2.0,
 				"skills": [
 					{"name": "SOLAR FLARE", "cd": 8.0, "type": "cone", "dmg": 18.0, "reach": 5.5},
 					{"name": "ZENITH SLAM", "cd": 10.0, "type": "leap", "max_range": 7.0, "radius": 2.8, "dmg": 26.0},
@@ -86,6 +88,7 @@ static func _raw_kit(id: String) -> Dictionary:
 				"color": Color(0.6, 0.85, 1.0),
 				"combo": _combo(50.0, 3.8, [10.0, 10.0, 20.0], [0.07, 0.08, 0.2], [4.0, 4.0, 7.0], [4.0, 4.0, 9.0]),
 				"heavy": {"wind": 0.3, "act": 0.12, "rec": 0.4, "dmg": 26.0, "arc": 40.0, "range": 5.0, "kb": 10.0, "a0": -0.35, "a1": 0.35, "step": 11.0, "finisher": true},
+				"heavy_cd": 2.0,
 				"skills": [
 					{"name": "COMET THROW", "cd": 6.0, "type": "wave", "dmg": 22.0, "speed": 26.0, "range": 15.0, "width": 0.35},
 					{"name": "PERIHELION CHARGE", "cd": 8.0, "type": "charge", "dist": 8.0, "dmg": 18.0},
@@ -97,6 +100,7 @@ static func _raw_kit(id: String) -> Dictionary:
 				"color": Color(1.0, 0.55, 0.35),
 				"combo": _combo(170.0, 3.3, [7.0, 7.0, 14.0], [0.05, 0.07, 0.15], [2.0, 2.0, 3.0], [3.0, 3.0, 8.0]),
 				"heavy": {"wind": 0.2, "act": 0.18, "rec": 0.35, "dmg": 16.0, "arc": 360.0, "range": 3.4, "kb": 9.0, "a0": 0.0, "a1": TAU, "step": 0.0, "finisher": true},
+				"heavy_cd": 2.0,
 				"skills": [
 					{"name": "IMPACT", "cd": 8.0, "type": "starfall", "radius": 2.4, "count": 1, "dmg": 30.0, "delay": 0.6, "star_r": 0.55, "max_range": 8.0},
 					{"name": "ORBIT", "cd": 14.0, "type": "orbit", "radius": 2.2, "dmg": 6.0, "duration": 5.0, "count": 2},
@@ -126,6 +130,7 @@ static func _raw_kit(id: String) -> Dictionary:
 		"color": Color(0.95, 0.9, 0.7),
 		"combo": _combo(150.0, 2.5, [9.0, 9.0, 18.0], [0.06, 0.08, 0.2], [3.0, 3.0, 5.0], [4.0, 4.0, 10.0]),
 		"heavy": {"wind": 0.28, "act": 0.14, "rec": 0.42, "dmg": 20.0, "arc": 360.0, "range": 3.1, "kb": 12.0, "a0": 0.0, "a1": TAU, "step": 0.0, "finisher": true},
+		"heavy_cd": 2.0,
 		"skills": [
 			{"name": "STARFALL", "cd": 9.0, "type": "starfall", "radius": 1.8, "count": 5, "dmg": 13.0, "delay": 0.5, "star_r": 0.16, "max_range": 8.0},
 			{"name": "LIGHT WAVE", "cd": 6.0, "type": "wave", "dmg": 13.0, "speed": 17.0, "range": 11.0, "width": 1.0},
