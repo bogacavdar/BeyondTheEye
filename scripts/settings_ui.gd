@@ -47,6 +47,7 @@ func _ready() -> void:
 	_check(grid, "Fullscreen", GameData.fullscreen, _on_fullscreen)
 	_check(grid, "VSync", GameData.vsync, _on_vsync)
 	_check(grid, "Damage numbers", GameData.dmg_numbers, _on_numbers)
+	_check(grid, "Auto-aim", GameData.auto_aim, _on_auto_aim)
 	var fps_row := HBoxContainer.new()
 	fps_row.add_theme_constant_override("separation", 12)
 	grid.add_child(fps_row)
@@ -142,6 +143,11 @@ func _on_vsync(on: bool) -> void:
 
 func _on_numbers(on: bool) -> void:
 	GameData.dmg_numbers = on
+
+
+func _on_auto_aim(on: bool) -> void:
+	GameData.auto_aim = on
+	GameData.go_save()
 
 
 func _on_mute(on: bool) -> void:

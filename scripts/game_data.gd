@@ -270,6 +270,7 @@ static var music_muted := false  # M tuşu
 static var vsync := true
 static var max_fps := 0          # 0 = sınırsız
 static var dmg_numbers := true   # uçan hasar sayıları
+static var auto_aim := true      # yumuşak otomatik nişan (Ayarlar, GDD §8)
 static var saved_run := {}       # yarım kalan run (ana menüden devam etmek için)
 ## Run durumu (odalar arası): kaçıncı odadayız, kahramanın kalan canı, run'da toplanan toz
 static var run_room := 0
@@ -459,6 +460,7 @@ static func _read_settings(cfg: ConfigFile) -> void:
 	gfx_quality = int(cfg.get_value("ayarlar", "gfx", 1 if is_mobile() else 2))
 	max_fps = int(cfg.get_value("ayarlar", "max_fps", max_fps))
 	dmg_numbers = bool(cfg.get_value("ayarlar", "dmg_numbers", dmg_numbers))
+	auto_aim = bool(cfg.get_value("ayarlar", "auto_aim", auto_aim))
 	lang = String(cfg.get_value("ayarlar", "lang", lang))
 
 
@@ -474,6 +476,7 @@ static func _save_settings() -> void:
 	cfg.set_value("ayarlar", "gfx", gfx_quality)
 	cfg.set_value("ayarlar", "max_fps", max_fps)
 	cfg.set_value("ayarlar", "dmg_numbers", dmg_numbers)
+	cfg.set_value("ayarlar", "auto_aim", auto_aim)
 	cfg.set_value("ayarlar", "lang", lang)
 	cfg.set_value("ayarlar", "last_slot", slot)
 	cfg.save(SETTINGS_PATH)

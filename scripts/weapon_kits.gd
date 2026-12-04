@@ -40,6 +40,7 @@ const MELEE_SPEED := 0.92
 static func get_kit(id: String) -> Dictionary:
 	var k := _raw_kit(id)
 	if bool(k.get("ranged", false)):
+		_add_moves(k, id)
 		return k
 	for a in k["combo"]:
 		_buff(a)
@@ -47,7 +48,87 @@ static func get_kit(id: String) -> Dictionary:
 	for sk in k["skills"]:
 		if sk.has("dmg"):
 			sk["dmg"] = float(sk["dmg"]) * MELEE_SKILL_DMG
+	_add_moves(k, id)
 	return k
+
+
+## KOMBO ÇEŞİTLİLİĞİ (GDD §7.1): her silahın kendi değerlerinden türetilen 4 ek hamle.
+##  dash_atk    : atılırken / atılmadan sonraki 0,25 sn içinde sol tık
+##  dash_heavy  : atılırken / hemen sonra sağ tık (ağır bekleme süresine tabi)
+##  combo_heavy : kombonun 2. vuruşundan sonra sağ tık (ağır bekleme süresine tabi)
+##  counter     : başarılı parry'den sonraki 0,6 sn içinde sol tık (garantili kritik)
+## Hasar ölçüsü (çarpanlar silahın kendi ağır saldırısına göre): atılma saldırısı 0,85×, atılma+ağır 1,1×,
+## kombo ağırı 1,35×, karşı vuruş 0,9× (kritikle ~1,35×). Bekleme süreleri (atılma 3 sn, ağır 2 sn) sıklığı sınırlar.
+const MOVE_K := {"dash_atk": 0.85, "dash_heavy": 1.1, "combo_heavy": 1.35, "counter": 0.9}
+
+
+static func _arc(deg: float) -> Array:
+	if deg >= 359.0:
+		return [0.0, TAU]
+	var h := deg_to_rad(deg) * 0.5
+	return [-h, h]
+
+
+static func _mv(name: String, dmg: float, arc: float, rng: float, t: Array, step: float, kb: float, extra := {}) -> Dictionary:
+	var ar := _arc(arc)
+	var d := {"move": name, "wind": t[0], "act": t[1], "rec": t[2], "dmg": dmg, "arc": arc, "range": rng, "kb": kb,
+		"a0": ar[0], "a1": ar[1], "step": step, "finisher": true}
+	d.merge(extra, true)
+	return d
+
+
+static func _add_moves(k: Dictionary, id: String) -> void:
+	var h: Dictionary = k["heavy"]
+	var c0: Dictionary = k["combo"][0]
+	var hd := float(h["dmg"])
+	var rng := float(c0["range"])
+	var da := hd * float(MOVE_K["dash_atk"])
+	var dh := hd * float(MOVE_K["dash_heavy"])
+	var ct := hd * float(MOVE_K["counter"])
+	# kombo ağırı: silahın ağır saldırısının daha güçlü, biraz daha geniş hâli
+	var ch := h.duplicate()
+	ch["move"] = "combo_heavy"
+	ch["dmg"] = hd * float(MOVE_K["combo_heavy"])
+	ch["kb"] = float(h["kb"]) * 1.3
+	ch["wind"] = float(h["wind"]) * 1.1
+	if bool(k.get("ranged", false)):
+		ch["pierce"] = int(h.get("pierce", 0)) + 2
+		ch["big"] = true
+	else:
+		ch["range"] = float(h["range"]) * 1.15
+	k["combo_heavy"] = ch
+	match id:
+		"MOON SCYTHE":
+			# geniş yay / dönen biçiş
+			k["dash_atk"] = _mv("dash_atk", da, 270.0, rng * 1.15, [0.06, 0.12, 0.3], 7.0, 9.0)
+			k["dash_heavy"] = _mv("dash_heavy", dh, 360.0, rng * 1.35, [0.14, 0.22, 0.38], 2.0, 12.0)
+		"SUN MACE":
+			# sıçrayıp yere vuruş / yere çakılma
+			k["dash_atk"] = _mv("dash_atk", da, 360.0, 2.8, [0.22, 0.1, 0.35], 7.0, 12.0, {"hop": 1.3})
+			k["dash_heavy"] = _mv("dash_heavy", dh, 360.0, 3.6, [0.3, 0.12, 0.45], 4.0, 15.0, {"hop": 2.0})
+		"COMET SPEAR":
+			# uzun saplama / sırıkla sıçrayıp çakılma
+			k["dash_atk"] = _mv("dash_atk", da, 26.0, rng * 1.5, [0.05, 0.12, 0.28], 13.0, 10.0)
+			k["dash_heavy"] = _mv("dash_heavy", dh, 360.0, 3.4, [0.24, 0.12, 0.4], 6.0, 12.0, {"hop": 1.6})
+		"METEOR CHAIN":
+			# zincir savurma / dönen kasırga
+			k["dash_atk"] = _mv("dash_atk", da, 320.0, rng * 1.2, [0.05, 0.14, 0.28], 5.0, 8.0)
+			k["dash_heavy"] = _mv("dash_heavy", dh, 360.0, rng * 1.4, [0.12, 0.26, 0.35], 1.0, 11.0)
+		"CENTAUR BOW":
+			# geriye sıçrayıp ok yelpazesi / geriye sıçrayıp üç delici ok
+			var c0d := float(c0["dmg"])
+			k["dash_atk"] = {"move": "dash_atk", "wind": 0.12, "act": 0.04, "rec": 0.3, "dmg": c0d * 0.75, "arrows": 5, "spread": 12.0,
+				"pierce": 0, "speed": 36.0, "range": 12.0, "kb": 2.0, "a0": 0.0, "a1": 0.0, "arc": 0.0, "step": -10.0, "finisher": true}
+			k["dash_heavy"] = {"move": "dash_heavy", "wind": 0.22, "act": 0.05, "rec": 0.35, "dmg": hd * 0.45, "arrows": 3, "spread": 8.0,
+				"pierce": 3, "speed": 44.0, "range": 15.0, "kb": 3.0, "a0": 0.0, "a1": 0.0, "arc": 0.0, "step": -8.0, "finisher": true}
+			k["counter"] = {"move": "counter", "wind": 0.05, "act": 0.04, "rec": 0.3, "dmg": ct, "arrows": 1, "spread": 0.0,
+				"pierce": 2, "speed": 50.0, "range": 15.0, "kb": 4.0, "a0": 0.0, "a1": 0.0, "arc": 0.0, "step": 0.0, "finisher": true}
+			return
+		_:
+			# STAR SWORD: ileri delici kesik / dönen kesik
+			k["dash_atk"] = _mv("dash_atk", da, 70.0, rng * 1.3, [0.05, 0.1, 0.25], 9.0, 8.0)
+			k["dash_heavy"] = _mv("dash_heavy", dh, 360.0, rng * 1.3, [0.12, 0.2, 0.35], 2.0, 12.0)
+	k["counter"] = _mv("counter", ct, 140.0, rng * 1.2, [0.03, 0.1, 0.25], 6.0, 10.0)
 
 
 static func _buff(a: Dictionary) -> void:

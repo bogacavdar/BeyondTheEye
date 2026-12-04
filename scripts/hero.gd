@@ -3,6 +3,8 @@ extends "res://scripts/hub_player.gd"
 ## Sol tık: 3 vuruşluk kombo · Sağ tık: ağır saldırı · Shift: parry · Boşluk: atılma (basılı tut: koş)
 ## 1 / 2 / 3: silahın yetenekleri (weapon_kits.gd). Fare: nişan yönü.
 ## Parry: sadece ALTIN uyarılı saldırılar karşılanabilir. KIZIL uyarılı saldırılardan atılarak kaçılır.
+## Ek hamleler (GDD §7.1): atılırken/hemen sonra sol tık = atılma saldırısı, sağ tık = atılma+ağır;
+## kombonun 2. vuruşundan sonra sağ tık = kombo ağırı; başarılı parry'den sonra sol tık = karşı vuruş (kritik).
 ## Değerler Doğum Haritası'ndan gelir (hero_stats.gd).
 
 signal hp_changed(hp: float, max_hp: float)
@@ -84,6 +86,23 @@ var _crit_buff_t := 0.0     # Tutulma: her vuruş kritik
 var _charge_t := 0.0        # Günberi Hücumu: mızrakla ileri atılış
 var _charge_dmg := 0.0
 var _charge_hits: Array = []
+# ---- ek hamleler, animasyon iptali, otomatik nişan, kombo sayacı (GDD §7.1, §8)
+const HEAVY_KINDS := ["heavy", "dash_heavy", "combo_heavy"]
+const DASH_ATK_WINDOW := 0.25    # atılma bittikten sonra atılma saldırısı için süre (sn)
+const COUNTER_WINDOW := 0.6      # başarılı parry'den sonra karşı vuruş süresi (gerçek sn)
+const AUTO_AIM_RANGE := 4.5      # otomatik nişan menzili (m)
+const AUTO_AIM_CONE := 40.0      # bakış yönünün iki yanına (derece)
+const COMBO_WINDOW := 1.5        # kombo sayacı: yeni isabet için süre (sn)
+var _atk_kind := "combo"         # şu anki saldırı: combo, heavy, dash_atk, dash_heavy, combo_heavy, counter
+var last_move := ""              # son başlatılan hamle (testler / öğretici)
+var _dash_win := 0.0             # >0 iken sol/sağ tık atılma hamlesi başlatır
+var _counter_until := -1.0       # karşı vuruş penceresinin bitişi (Fx.unscaled_t)
+var _crit_force := false
+var _hop_on := false
+var combo_count := 0             # HUD kombo sayacı
+var combo_t := 0.0
+var combo_pop := 0.0
+var _hb_t := 0.0                 # düşük can kalp atışı
 
 var blade_pivot: Node3D
 var sword: Node3D
@@ -429,6 +448,12 @@ func _physics_process(delta: float) -> void:
 	_dash_if -= delta
 	_combo_reset -= delta
 	_crit_buff_t -= delta
+	_dash_win -= delta
+	combo_pop = maxf(combo_pop - delta * 4.0, 0.0)
+	if combo_t > 0.0:
+		combo_t -= delta
+		if combo_t <= 0.0:
+			combo_count = 0
 	heavy_cd = maxf(heavy_cd - delta, 0.0)
 	_frenzy_t -= delta
 	if _frenzy_t <= 0.0:
@@ -445,6 +470,10 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(Vector3.ZERO, 30.0 * delta)
 		move_and_slide()
 		return
+	_heartbeat(delta)
+	if _hop_on and state != "attack":
+		_hop_on = false
+		_leap_h = 0.0
 	# can yenileme: sadece savaş sırasında (odada düşman varken)
 	if float(st["regen"]) > 0.0 and hp < max_hp and get_tree().get_node_count_in_group("enemies") > 0:
 		_regen_acc += float(st["regen"]) * delta
@@ -581,7 +610,8 @@ func _recovering() -> bool:
 
 func _read_actions(move: Vector3) -> void:
 	if _jp("dash") and dash_cd <= 0.0:
-		if state == "free" or _recovering() or (state == "parry" and _parry_t <= 0.0):
+		# ANİMASYON İPTALİ: saldırının her anında (hazırlık, vuruş, toparlanma) atılma hakkı varsa atılınır
+		if state == "free" or state == "attack" or (state == "parry" and _parry_t <= 0.0):
 			_start_dash(move.normalized() if move.length() > 0.1 else aim)
 			return
 	if _jp("parry") and _parry_cd <= 0.0 and (state == "free" or _recovering()) and dash_t <= 0.0:
@@ -598,23 +628,50 @@ func _read_actions(move: Vector3) -> void:
 				_use_skill(i)
 				return
 	if _jp("fire"):
+		if state == "free" and counter_ready():
+			_start_move("counter")
+			return
+		if state == "free" and _dash_win > 0.0:
+			_start_move("dash_atk")
+			return
 		if state == "free" and dash_t <= 0.0:
-			_start_attack(kit["combo"][_combo_i])
+			_start_attack(kit["combo"][_combo_i], "combo")
 		elif state == "attack":
 			_queued = "fire"
 	# F kuralı (GDD §8): durak/kapı menzilinde klavye F'si yalnızca etkileşimdir (sağ/orta tık her zaman ağır)
 	var f_blocked := interact_near and pad_dev < 0 and Input.is_physical_key_pressed(KEY_F)
 	if _jp("heavy") and heavy_cd <= 0.0 and not f_blocked:
-		if state == "free" and dash_t <= 0.0:
-			_start_attack(kit["heavy"])
+		if state == "free" and _dash_win > 0.0:
+			_start_move("dash_heavy")
+		elif state == "free" and dash_t <= 0.0:
+			if _combo_reset > 0.0 and _combo_i == 2:
+				_start_move("combo_heavy")   # kombonun 2. vuruşu yeni bitti
+			else:
+				_start_attack(kit["heavy"], "heavy")
 		elif state == "attack":
 			_queued = "heavy"
+
+
+## Karşı vuruş penceresi açık mı (başarılı parry'den sonra)
+func counter_ready() -> bool:
+	return _counter_until > 0.0 and Fx.unscaled_t <= _counter_until
+
+
+## Ek hamleyi başlat (kit'te tanımlı: dash_atk, dash_heavy, combo_heavy, counter)
+func _start_move(kind: String) -> void:
+	if not kit.has(kind):
+		return
+	_start_attack(kit[kind], kind)
 
 
 func _start_dash(dir: Vector3) -> void:
 	_asp_dash_t = DASH_TIME + 1.5
 	state = "free"
 	_queued = ""
+	_dash_win = DASH_TIME + DASH_ATK_WINDOW
+	if _hop_on:
+		_hop_on = false
+		_leap_h = 0.0
 	dash_dir = dir
 	dash_t = DASH_TIME
 	dash_cd = DASH_COOLDOWN * maxf(1.0 - float(st["dash_cdr"]) / 100.0, 0.3) * float(st.get("dash_mult", 1.0))
@@ -694,25 +751,82 @@ func _speed_k() -> float:
 	return 1.0 / (1.0 + float(st["atk_speed"]) / 100.0)
 
 
-func _is_heavy(a: Dictionary) -> bool:
-	return a == kit["heavy"]
+## Şu anki saldırı ağır ailesinden mi (ağır, atılma+ağır, kombo ağırı)
+func _heavyish() -> bool:
+	return _atk_kind in HEAVY_KINDS
 
 
-func _start_attack(a: Dictionary) -> void:
-	if a == kit["heavy"] and heavy_cd_max > 0.0:
+func _start_attack(a: Dictionary, kind := "") -> void:
+	if kind == "":
+		kind = "heavy" if a == kit["heavy"] else "combo"
+	var hv: bool = kind in HEAVY_KINDS
+	if hv and heavy_cd_max > 0.0:
 		heavy_cd = heavy_cd_max
+	if kind == "dash_atk" or kind == "dash_heavy":
+		dash_t = 0.0        # atılmayı hamleye çevir
+		_dash_win = 0.0
+	if kind == "counter":
+		_counter_until = -1.0
+	if _hop_on:
+		_hop_on = false
+		_leap_h = 0.0
 	state = "attack"
 	_atk = a
-	last_atk_kind = "heavy" if _is_heavy(a) else "combo"
-	last_combo_idx = -1 if _is_heavy(a) else _combo_i
+	_atk_kind = kind
+	last_move = kind
+	last_atk_kind = "heavy" if hv else "combo"
+	last_combo_idx = _combo_i if kind == "combo" else -1
 	_atk_t = 0.0
 	_atk_hit = false
 	_queued = ""
 	_hit_this_swing.clear()
+	_soft_aim(float(a["wind"]) * _speed_k() + float(a["act"]) * _speed_k() + 0.05)
 	pivot.rotation.y = atan2(-aim.x, -aim.z)
 	# savurma sesi (boşa savurmada duyulan tek ses budur)
 	if not bool(kit.get("ranged", false)):
-		Sfx.play("swing", -9.0 if not _is_heavy(a) else -6.0, 0.08, 0, _swing_pitch() * (0.85 if _is_heavy(a) else 1.0))
+		Sfx.play("swing", -9.0 if not hv else -6.0, 0.08, 0, _swing_pitch() * (0.85 if hv else 1.0))
+	match kind:
+		"dash_atk":
+			Sfx.play("dash", -7.0, 0.05, 0, 1.6)
+		"counter":
+			Sfx.play("parry", -12.0, 0.05, 0, 1.5)
+		"combo_heavy", "dash_heavy":
+			Sfx.play("swing", -5.0, 0.05, 0, _swing_pitch() * 0.7)
+
+
+## YUMUŞAK OTOMATİK NİŞAN (Ayarlar'dan kapatılabilir): bakış yönünün ±40° konisi ve ~4,5 m içinde düşman varsa
+## saldırı/yetenek o düşmana döner (açı ve mesafeye göre en uygunu). Fare, kontrolcü ve dokunmatikte aynı.
+func _soft_aim(hold: float) -> void:
+	if not GameData.auto_aim:
+		return
+	var base := aim
+	base.y = 0.0
+	if base.length() < 0.1:
+		return
+	base = base.normalized()
+	var best = null
+	var bs := 99.0
+	var cone := deg_to_rad(AUTO_AIM_CONE)
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e.dead:
+			continue
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		var dist := to.length()
+		if dist < 0.05 or dist > AUTO_AIM_RANGE + float(e.radius):
+			continue
+		var ang := base.angle_to(to / dist)
+		if ang > cone:
+			continue
+		var sc := ang * 2.0 + dist * 0.25
+		if sc < bs:
+			bs = sc
+			best = e
+	if best == null:
+		return
+	_aim_lock_p = Vector3(best.global_position.x, 0.0, best.global_position.z)
+	_aim_lock_t = maxf(_aim_lock_t, hold)
+	_apply_lock()
 
 
 func _tick_attack(delta: float, move: Vector3) -> void:
@@ -721,6 +835,11 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 	var wind := float(_atk["wind"]) * k
 	var act := float(_atk["act"]) * k
 	var rec := float(_atk["rec"]) * k
+	if _atk.has("hop"):
+		# sıçrayıp yere vuruş: hazırlık + vuruş boyunca havada, vuruş anında yere iner
+		var tot := maxf(wind + act * 0.5, 0.01)
+		_hop_on = true
+		_leap_h = sin(clampf(_atk_t / tot, 0.0, 1.0) * PI) * float(_atk["hop"]) if _atk_t < tot else 0.0
 	if _atk_t < wind + act:
 		velocity = aim * float(_atk["step"])
 	else:
@@ -733,8 +852,14 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 	if _atk_t >= wind + act + rec * 0.45 and _queued != "":
 		var q := _queued
 		_queued = ""
+		if q == "heavy" and _atk_kind == "combo" and last_combo_idx == 1:
+			_start_move("combo_heavy")   # 2. vuruştan sonra sağ tık: kombo ağırı
+			return
 		_advance_combo()
-		_start_attack(kit["heavy"] if q == "heavy" else kit["combo"][_combo_i])
+		if q == "heavy":
+			_start_attack(kit["heavy"], "heavy")
+		else:
+			_start_attack(kit["combo"][_combo_i], "combo")
 		return
 	if _atk_t >= wind + act + rec:
 		state = "free"
@@ -743,7 +868,7 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 
 
 func _advance_combo() -> void:
-	if _is_heavy(_atk):
+	if _atk_kind != "combo":
 		_combo_i = 0
 	else:
 		_combo_i = (_combo_i + 1) % 3
@@ -761,7 +886,7 @@ func calc_damage(base: float, kind_bonus := 0.0, extra_mult := 1.0) -> Array:
 	if _empowered:
 		m *= 2.0
 		_empowered = false
-	var crit: bool = _crit_buff_t > 0.0 or randf() * 100.0 < 5.0 + float(st["crit_chance"])
+	var crit: bool = _crit_force or _crit_buff_t > 0.0 or randf() * 100.0 < 5.0 + float(st["crit_chance"])
 	if crit:
 		m *= 1.5 + float(st["crit_dmg"]) / 100.0
 	if _first_strike and bool(st["first_strike"]):
@@ -774,7 +899,8 @@ func _do_hit() -> void:
 	var rng := float(_atk["range"]) * (1.0 + float(st["reach"]) / 100.0)
 	var half_arc := deg_to_rad(float(_atk["arc"])) * 0.5
 	var finisher: bool = bool(_atk.get("finisher", false))
-	var heavy: bool = _is_heavy(_atk)
+	var heavy: bool = _heavyish()
+	var kind := _atk_kind
 	var bonus := 0.0
 	if heavy:
 		bonus = float(st["heavy_dmg"])
@@ -783,21 +909,31 @@ func _do_hit() -> void:
 	else:
 		bonus = float(st["combo_dmg"])
 	var xm := _attack_mult(heavy)
+	_crit_force = kind == "counter"   # karşı vuruş her zaman kritik
 	if heavy and wb.has("hv_pull"):
 		_heavy_pull()
 	if heavy and wb.has("hv_shock"):
 		_heavy_shock(bonus)
 	if bool(kit.get("ranged", false)):
 		_fire_arrows(bonus, finisher, heavy, xm)
+		_crit_force = false
+		_move_fx(kind, rng)
 		return
 	var fx_node := SlashFx.make(float(_atk["a0"]), float(_atk["a1"]), 0.45, rng, _slash_col())
 	get_parent().add_child(fx_node)
 	fx_node.global_transform = Transform3D(pivot.global_transform.basis, global_position + Vector3(0, 1.05, 0))
 	Net.send_slash(float(_atk["a0"]), float(_atk["a1"]), rng, _slash_col(), fx_node.global_transform)
+	_move_fx(kind, rng)
 	# element izi: kılıç yayının ucunda elementin parçacıkları
 	if GameData.hero_el != "":
 		var fwd: Vector3 = -pivot.global_transform.basis.z
 		load("res://scripts/juice.gd").element_burst(get_parent(), global_position + Vector3(0, 1.0, 0) + fwd * rng * 0.7, fwd, GameData.hero_el, 6 + 3 * mini(GameData.hero_el_n, 3) + (6 if heavy else 0))
+	# geri itme: bitirici ve ağır ailesi düşmanı belirgin uzağa savurur
+	var kbm := 1.2
+	if heavy:
+		kbm = 1.9
+	elif finisher:
+		kbm = 1.7
 	var hits := 0
 	var any_crit := false
 	for e in get_tree().get_nodes_in_group("enemies"):
@@ -816,18 +952,81 @@ func _do_hit() -> void:
 		var dmg: float = res[0]
 		if bool(res[1]):
 			any_crit = true
-		e.take_hit(dmg, dir, float(_atk["kb"]) * 1.2, finisher, bool(res[1]))
+		e.take_hit(dmg, dir, float(_atk["kb"]) * kbm, finisher, bool(res[1]))
+		if finisher:
+			# bitirici kıvılcımı: büyük kıvılcım demeti vuruş noktasında
+			Fx.sparks(e.global_position + Vector3(0, 1.1, 0) - dir * 0.3, -dir, true)
 		if bool(st["burn"]) and not e.dead and e.has_method("apply_burn"):
 			e.apply_burn(5.0 * (1.0 + float(st["damage"]) / 100.0), 3.0)
 		_on_dealt(dmg, e)
 		_after_hit(dmg, e, heavy)
 		hits += 1
-	if finisher and not heavy and wb.has("atk_wave"):
+	_crit_force = false
+	if finisher and not heavy and kind == "combo" and wb.has("atk_wave"):
 		_finisher_wave(bonus)
 	if hits > 0:
-		Fx.hitstop(0.11 if finisher or any_crit else 0.065)
-		Fx.shake(0.38 if finisher or any_crit else 0.24)
+		_hit_weight(kind, heavy, finisher, any_crit)
 		_impact_sound(finisher or any_crit)
+		if any_crit:
+			Sfx.play("crit", -9.0, 0.05, 40)
+
+
+## VURUŞ AĞIRLIĞI: hitstop, sarsıntı, kamera yakınlaşması ve vurgu sesi hamleye göre artar
+func _hit_weight(kind: String, heavy: bool, finisher: bool, crit: bool) -> void:
+	var J = load("res://scripts/juice.gd")
+	if kind == "combo_heavy":
+		Fx.hitstop(0.17)
+		Fx.shake(0.55)
+		J.zoom_punch(3.6, 0.32)
+		Sfx.play("finisher", -4.0, 0.04, 0, _swing_pitch() * 0.85)
+	elif heavy:
+		Fx.hitstop(0.15)
+		Fx.shake(0.5)
+		J.zoom_punch(3.0, 0.3)
+		Sfx.play("finisher", -5.0, 0.04, 0, _swing_pitch() * 0.95)
+	elif finisher:
+		Fx.hitstop(0.13)
+		Fx.shake(0.42)
+		J.zoom_punch(2.4, 0.24)
+		Sfx.play("finisher", -7.0, 0.05, 0, _swing_pitch() * 1.1)
+	elif crit:
+		Fx.hitstop(0.1)
+		Fx.shake(0.32)
+	else:
+		Fx.hitstop(0.065)
+		Fx.shake(0.24)
+
+
+## Ek hamlelerin kendi görsel izleri
+func _move_fx(kind: String, rng: float) -> void:
+	var J = load("res://scripts/juice.gd")
+	var base := global_position + Vector3(0, 1.05, 0)
+	match kind:
+		"dash_atk":
+			# ileri hamle izi: parlak, beyaza çalan ikinci yay
+			if not bool(kit.get("ranged", false)):
+				var tr2 := SlashFx.make(float(_atk["a0"]), float(_atk["a1"]), 0.2, rng * 1.08, _slash_col().lerp(Color.WHITE, 0.55), 0.3)
+				get_parent().add_child(tr2)
+				tr2.global_transform = Transform3D(pivot.global_transform.basis, base + Vector3(0, 0.08, 0))
+			Fx.flash_light(base + aim * 1.2, _slash_col().lerp(Color.WHITE, 0.4), 5.0, 5.0, 0.15)
+		"dash_heavy":
+			J.ring_wave(get_parent(), global_position + Vector3(0, 0.3, 0), _col.lerp(Color.WHITE, 0.35), maxf(rng, 3.0), 0.35)
+			Fx.flash_light(base, _col, 6.0, 7.0, 0.2)
+			Fx.shake(0.3)
+		"combo_heavy":
+			J.ring_wave(get_parent(), global_position + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.45), maxf(rng * 1.2, 3.5), 0.45)
+			J.ring_wave(get_parent(), global_position + Vector3(0, 0.6, 0), _col.lerp(Color.WHITE, 0.5), maxf(rng * 0.8, 2.5), 0.3)
+			Fx.flash_light(base, Color(1.0, 0.85, 0.5), 8.0, 9.0, 0.25)
+		"counter":
+			if not bool(kit.get("ranged", false)):
+				var tr3 := SlashFx.make(float(_atk["a0"]), float(_atk["a1"]), 0.3, rng * 1.1, Color(1.0, 0.9, 0.5), 0.32)
+				get_parent().add_child(tr3)
+				tr3.global_transform = Transform3D(pivot.global_transform.basis, base + Vector3(0, 0.05, 0))
+			Fx.flash_light(base + aim * 0.8, Color(1.0, 0.9, 0.55), 7.0, 6.0, 0.2)
+	if _atk.has("hop"):
+		# yere çakılma: iniş halkası
+		J.ring_wave(get_parent(), global_position + Vector3(0, 0.15, 0), _col.lerp(Color.WHITE, 0.25), rng, 0.3)
+		Fx.shake(0.35)
 
 
 ## Silaha göre savurma sesi perdesi
@@ -863,6 +1062,9 @@ func _impact_sound(big: bool) -> void:
 		_:
 			Sfx.play("cut", -3.0, 0.08, 0)
 			Sfx.play("hit", -6.0, 0.1, 0)
+	# silahın kendi tınısı (prosedürel katman): kılıç metalik, tırpan hışırtı, gürz tok, mızrak delici, zincir şıngırtı
+	var wkey: String = {"MOON SCYTHE": "w_scythe", "SUN MACE": "w_mace", "COMET SPEAR": "w_spear", "METEOR CHAIN": "w_chain"}.get(weapon_id, "w_sword")
+	Sfx.play(wkey, -8.0 if not big else -5.0, 0.07, 0)
 	if big:
 		Sfx.play("heavyhit", -4.0, 0.06, 0, 0.8)
 
@@ -911,12 +1113,15 @@ func _fire_arrows(bonus: float, finisher: bool, heavy: bool, xm := 1.0) -> void:
 			ar.pierce = 99
 			ar.explode_r = 2.4
 			ar.big = true
+		if bool(_atk.get("big", false)):
+			ar.big = true
 		if not heavy and wb.has("atk_ricochet"):
 			ar.bounces = 1
 		ar.owner_node = self
 		ar.position = global_position + Vector3(0, 1.15, 0) + d * 0.7
 		get_parent().add_child(ar)
 	Sfx.play("bowshot", -6.0 if not heavy else -2.0, 0.1, 0, 1.0 if not heavy else 0.75)
+	Sfx.play("w_bow", -10.0 if not heavy else -6.0, 0.08, 0, 1.0 if not heavy else 0.8)
 	Fx.shake(0.12 if not (finisher or heavy) else 0.25)
 
 
@@ -933,6 +1138,8 @@ func _on_dealt(dmg: float, e) -> void:
 	# dokunulmaz hedeflerden (gömülü köstebek, kalkan, kükreyen boss) can çalınmaz: gerçekten verilen hasar kullanılır
 	if e.get("last_dealt") != null:
 		dmg = float(e.last_dealt)
+	if dmg > 0.0:
+		_bump_combo()
 	if float(st["lifesteal"]) > 0.0 and dmg > 0.0:
 		# can çalma tavanı: saniyede en fazla canın %3'ü (çok vuruşlu saldırılarla ölümsüz olmayı önler)
 		var gain := minf(dmg * float(st["lifesteal"]) / 100.0, _ls_budget)
@@ -948,6 +1155,27 @@ func _on_dealt(dmg: float, e) -> void:
 			heal(3.0)
 		if bool(st["harvest"]) and _kills % 10 == 0:
 			heal(max_hp * 0.1)
+
+
+## KOMBO SAYACI: 1,5 sn içinde gelen her isabet sayacı artırır; 3'ten sonra her isabette perdesi
+## hafifçe yükselen bir tık sesi (tavanlı). Hasar alınca sıfırlanır.
+func _bump_combo() -> void:
+	combo_count = combo_count + 1 if combo_t > 0.0 else 1
+	combo_t = COMBO_WINDOW
+	combo_pop = 1.0
+	if combo_count >= 3:
+		Sfx.play("combo_tick", -17.0, 0.0, 30, 1.0 + 0.05 * float(mini(combo_count - 3, 16)))
+
+
+## Düşük can (%25 ve altı): hafif kalp atışı sesi (görsel kenar/bulanıklık yok)
+func _heartbeat(delta: float) -> void:
+	if hp > 0.0 and hp <= max_hp * 0.25:
+		_hb_t -= delta
+		if _hb_t <= 0.0:
+			_hb_t = 0.95
+			Sfx.play("heartbeat", -13.0, 0.0, 300)
+	else:
+		_hb_t = 0.0
 
 
 # ---------------------------------------------------------------- yetenekler
@@ -969,6 +1197,8 @@ func _use_skill(i: int) -> void:
 		if wb.has("sk_echo") and String(sk["type"]) in ECHO_TYPES:
 			get_tree().create_timer(0.45).timeout.connect(_echo_skill.bind(i))
 	_queued = ""
+	if not _echoing:
+		_soft_aim(0.05)
 	pivot.rotation.y = atan2(-aim.x, -aim.z)
 	var thrown := float(st["thrown_dmg"]) if String(sk["type"]) == "wave" else 0.0
 	var sk_mult := (0.5 if _echoing else 1.0) * (1.25 if wb.has("sk_big") else 1.0)
@@ -1270,6 +1500,8 @@ func take_damage(amount: float, from_dir: Vector3, parryable := true) -> String:
 		shield -= absorbed
 		dmg -= absorbed
 	hp = maxf(hp - dmg, 0.0)
+	combo_count = 0      # hasar alınca kombo sayacı sıfırlanır
+	combo_t = 0.0
 	_invuln = 1.2 if bool(st["extra_iframes"]) else 0.6
 	velocity = from_dir.normalized() * 9.0
 	state = "free"
@@ -1307,6 +1539,9 @@ func _on_parry(from_dir: Vector3) -> void:
 	_invuln = 0.35
 	state = "free"
 	Fx.hitstop(0.6 if bool(st["libra"]) else 0.14)
+	# PARRY ZAMAN YAVAŞLAMASI: ~0,3 sn dörtte bir hız, sonra yumuşakça normale (yazı yok)
+	Fx.slowmo(0.25, 0.3, 0.2)
+	_counter_until = Fx.unscaled_t + COUNTER_WINDOW
 	Fx.shake(0.4)
 	Sfx.play("parry", -8.0, 0.04, 0)
 	Sfx.play("heavyhit", -8.0, 0.05, 0, 1.2)

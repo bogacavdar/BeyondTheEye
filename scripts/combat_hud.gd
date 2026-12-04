@@ -291,6 +291,7 @@ func _draw() -> void:
 
 	if GameData.input_mode != "touch":
 		_draw_slots()
+	_draw_combo()
 
 	# --- ilk kapı ipucu (T-29): ODA şeridinin altında, 1080p'de üstten >= 120 px
 	if door_hint != "":
@@ -354,6 +355,28 @@ func _draw() -> void:
 			var hw := _font.get_string_size(hint_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 70.0
 			draw_rect(Rect2(size.x * 0.5 - hw * 0.5, size.y - 196.0 - 22.0, hw, 32.0), Color(0.01, 0.015, 0.05, 0.85 * a))   # OYN-24
 			_text_keys(hint_txt, Vector2(size.x * 0.5, size.y - 196.0), 16, _a(UI.CREAM, 0.85 * a), KEY_NAMES)
+
+
+## KOMBO SAYACI: sağ kenarda, ekranın ortasının biraz üstünde; 3 isabetten sonra görünür, isabetlerle büyür,
+## pencere bitince söner. Sayının altındaki ince çizgi kalan süreyi gösterir.
+func _draw_combo() -> void:
+	var n := int(hero.get("combo_count")) if hero.get("combo_count") != null else 0
+	var ct := float(hero.get("combo_t")) if hero.get("combo_t") != null else 0.0
+	if n < 3 or ct <= 0.0:
+		return
+	var a := clampf(ct / 0.35, 0.0, 1.0)
+	var pop := float(hero.combo_pop)
+	var fs := int(30.0 + minf(float(n), 30.0) * 0.6 + pop * 10.0)
+	var col := UI.GOLD.lerp(Color(1.0, 0.55, 0.3), clampf(float(n - 3) / 25.0, 0.0, 1.0))
+	var s := tr("%d HITS") % n
+	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var right := size.x - 56.0
+	var y := size.y * 0.38
+	_text(s, Vector2(right - w, y), fs, _a(col, a), false)
+	var bw := 150.0
+	var frac := clampf(ct / 1.5, 0.0, 1.0)
+	draw_rect(Rect2(right - bw, y + 12.0, bw, 4.0), Color(0.02, 0.03, 0.1, 0.6 * a))
+	draw_rect(Rect2(right - bw * frac, y + 12.0, bw * frac, 4.0), _a(col, 0.9 * a))
 
 
 ## Element bilgisi: senin elementin (lütuflardan) ve bölgenin elementi; üstünlük durumu

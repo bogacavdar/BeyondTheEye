@@ -553,6 +553,8 @@ const TR := {
 	"Mute music (M)": "Müziği kapat (M)",
 	"VSync": "Dikey senkron (VSync)",
 	"Damage numbers": "Hasar sayıları",
+	"Auto-aim": "Otomatik nişan",
+	"%d HITS": "%d VURUŞ",
 	"FPS limit": "FPS sınırı",
 	"Unlimited": "Sınırsız",
 	"CONTROLS": "KONTROLLER",
