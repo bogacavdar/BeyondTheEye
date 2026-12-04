@@ -751,6 +751,8 @@ class Arrow extends Node3D:
 					owner_node.on_ranged_hit(dmg, e)
 				Sfx.play("stab", -4.0, 0.12, 25, 1.1)
 				Sfx.play("hit", -10.0, 0.12, 25, 1.15)
+				if crit:
+					Sfx.play("crit", -9.0, 0.05, 40)
 				if bounces > 0:
 					# en yakın başka düşmana yönel
 					var best = null

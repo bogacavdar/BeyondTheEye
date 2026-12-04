@@ -59,6 +59,21 @@ func _ready() -> void:
 	streams["boom"]    = _synth(1.4, 1.0, 3.2, 0.12, 70.0, 22.0, 1.0, 3.0, 0.08)
 	streams["roar"]    = _synth(1.6, 1.0, 2.2, 0.06, 95.0, 38.0, 0.9, 1.6, 0.12, [[61.0, 0.5, 1.5], [83.0, 0.4, 2.0]])
 	streams["coin"]    = _synth(0.22, 0.05, 80.0, 0.9, 1500.0, 1500.0, 0.7, 14.0, 0.0, [[2250.0, 0.45, 16.0], [3000.0, 0.2, 22.0]])
+	# --- silaha özel vuruş katmanları (gerçek kayıtların üstüne; her silah kendi tınısıyla duyulsun)
+	streams["w_sword"]  = _synth(0.24, 0.45, 38.0, 0.85, 0.0, 0.0, 0.0, 1.0, 0.0,
+			[[3150.0, 0.5, 16.0], [4620.0, 0.35, 22.0], [2080.0, 0.3, 13.0]])           # keskin metalik
+	streams["w_scythe"] = _synth(0.5, 1.0, 5.5, 0.55, 0.0, 0.0, 0.0, 1.0, 0.0, [[1480.0, 0.12, 6.0]])   # uzun hışırtı
+	streams["w_mace"]   = _synth(0.36, 0.55, 18.0, 0.07, 120.0, 42.0, 1.0, 8.5, 0.02)      # tok darbe
+	streams["w_spear"]  = _synth(0.18, 0.7, 30.0, 0.9, 950.0, 300.0, 0.6, 20.0, 0.0, [[2650.0, 0.3, 30.0]])   # delici
+	streams["w_chain"]  = _synth(0.42, 0.3, 30.0, 0.9, 0.0, 0.0, 0.0, 1.0, 0.04,
+			[[2900.0, 0.3, 9.0], [3480.0, 0.25, 11.0], [4310.0, 0.2, 12.0], [5170.0, 0.15, 14.0], [2310.0, 0.2, 8.0]])   # şıngırtı
+	streams["w_bow"]    = _synth(0.3, 0.3, 40.0, 0.5, 430.0, 160.0, 0.8, 9.0)              # kiriş/ok
+	streams["crit"]     = _synth(0.45, 0.2, 60.0, 0.9, 0.0, 0.0, 0.0, 1.0, 0.0,
+			[[1760.0, 0.5, 7.0], [2640.0, 0.35, 9.0], [3520.0, 0.2, 12.0]])                # kritik: parlak çın
+	streams["finisher"] = _synth(0.6, 0.9, 12.0, 0.15, 150.0, 40.0, 1.0, 6.0, 0.03, [[880.0, 0.2, 6.0], [1320.0, 0.12, 8.0]])   # bitirici vurgu
+	streams["combo_tick"] = _synth(0.09, 0.0, 1.0, 0.5, 0.0, 0.0, 0.0, 1.0, 0.0, [[1200.0, 0.5, 38.0], [2400.0, 0.15, 50.0]])
+	streams["heartbeat"] = _heartbeat()
+	streams["victory"]  = _chime([523.25, 659.25, 783.99, 1046.5], 1.4)
 
 	# Gerçek ses dosyaları varsa geçici seslerin yerine onları kullan.
 	# res://audio/ içine "flesh_1.ogg", "flesh_2.wav", "shotgun.ogg" gibi koyman yeterli.
@@ -148,6 +163,41 @@ func _synth(dur: float, noise_amt: float, noise_decay: float, lp: float,
 			s += sin(TAU * float(m[0]) * t) * float(m[1]) * exp(-t * float(m[2]))
 		s *= minf(t / 0.002, 1.0)
 		out[i] = s
+	return _finish(out)
+
+
+## Kalp atışı: iki alçak, yumuşak vuruş (lub-dub)
+func _heartbeat() -> AudioStreamWAV:
+	var dur := 0.55
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for b in [[0.0, 1.0], [0.17, 0.7]]:
+			var tt: float = t - float(b[0])
+			if tt >= 0.0:
+				var f := lerpf(70.0, 42.0, minf(tt / 0.12, 1.0))
+				v += sin(TAU * f * tt) * float(b[1]) * exp(-tt * 16.0) * minf(tt / 0.004, 1.0)
+		out[i] = v
+	return _finish(out)
+
+
+## Zafer vurgusu: notalar kısa arayla art arda çalan parlak bir akor (oda temizlenince)
+func _chime(notes: Array, dur: float) -> AudioStreamWAV:
+	var n := int(dur * RATE)
+	var out := PackedFloat32Array()
+	out.resize(n)
+	for i in n:
+		var t := float(i) / RATE
+		var v := 0.0
+		for k in notes.size():
+			var tt := t - 0.07 * float(k)
+			if tt >= 0.0:
+				var f := float(notes[k])
+				v += (sin(TAU * f * tt) + 0.3 * sin(TAU * f * 2.0 * tt)) * exp(-tt * 3.2) * minf(tt / 0.005, 1.0)
+		out[i] = v
 	return _finish(out)
 
 

@@ -71,6 +71,9 @@ func reset() -> void:
 	_splats.clear()
 	Engine.time_scale = 1.0
 	_hitstop_until = 0
+	_slow_until = 0
+	_slow_ease_ms = 0
+	_slow_scale = 1.0
 
 
 ## Ağır çekim/hitstop'tan etkilenmeyen oyun saati (sn). Duraklatınca durur. Gerçek oyunda gerçek zamana eşit,
@@ -81,9 +84,38 @@ var unscaled_t := 0.0
 func _process(_delta: float) -> void:
 	if not get_tree().paused:
 		unscaled_t += _delta / maxf(Engine.time_scale, 0.001)
-	if _hitstop_until > 0 and Time.get_ticks_msec() >= _hitstop_until:
-		Engine.time_scale = 1.0
+	_update_scale()
+
+
+## ZAMAN ÖLÇEĞİ TEK ELDEN: hitstop (0,03) ve ağır çekim (yumuşak dönüşlü) gerçek saatle ölçülür;
+## süreler bitince Engine.time_scale her durumda 1'e döner (duraklatma, ölüm, sahne değişimi takılı bırakamaz).
+## Duraklatılmışken ölçek 1 tutulur (menüler normal hızda); süreler gerçek saatle akmaya devam eder.
+var _slow_until := 0
+var _slow_ease_ms := 0
+var _slow_scale := 1.0
+
+
+func _update_scale() -> void:
+	if _hitstop_until == 0 and _slow_until == 0:
+		return
+	var now := Time.get_ticks_msec()
+	var s := 1.0
+	if now < _slow_until:
+		s = _slow_scale
+	elif _slow_ease_ms > 0 and now < _slow_until + _slow_ease_ms:
+		var k := float(now - _slow_until) / float(_slow_ease_ms)
+		s = lerpf(_slow_scale, 1.0, k * k * (3.0 - 2.0 * k))
+	if now < _hitstop_until:
+		s = minf(s, 0.03)
+	if now >= _hitstop_until and now >= _slow_until + _slow_ease_ms:
 		_hitstop_until = 0
+		_slow_until = 0
+		_slow_ease_ms = 0
+		_slow_scale = 1.0
+		s = 1.0
+	if get_tree().paused:
+		s = 1.0
+	Engine.time_scale = clampf(s, 0.01, 1.0)
 
 
 # ---------------------------------------------------------------- yardımcılar
@@ -117,17 +149,33 @@ func hitstop(sec: float) -> void:
 		return
 	var now := Time.get_ticks_msec()
 	if now - _last_hitstop < 90:
+		# art arda gelen kısa duraklar birikmez; ama daha uzun bir durak (bitirici, öldürücü darbe)
+		# aynı andan sayılarak uzatılabilir (düşmanın 0,045'lik ölüm durağı bitiriciyi yutmasın)
+		_hitstop_until = maxi(_hitstop_until, _last_hitstop + int(sec * 1000.0))
+		_update_scale()
 		return
 	_last_hitstop = now
-	Engine.time_scale = 0.03
 	_hitstop_until = maxi(_hitstop_until, now + int(sec * 1000.0))
+	_update_scale()
 
 
-## Ağır çekim: gerçek zamanla 'sec' saniye boyunca oyunu 'scale' hızında oynatır (son vuruş, boss ölümü)
-func slowmo(scale: float, sec: float) -> void:
-	Engine.time_scale = scale
-	_hitstop_until = maxi(_hitstop_until, Time.get_ticks_msec() + int(sec * 1000.0))
-	_last_hitstop = Time.get_ticks_msec()
+## Ağır çekim: gerçek zamanla 'sec' saniye boyunca oyunu 'scale' hızında oynatır (son vuruş, boss ölümü);
+## ease > 0 ise sonra 'ease' saniyede yumuşakça normale döner. Üst üste gelirse en yavaşı ve en uzunu geçerli.
+func slowmo(scale: float, sec: float, ease := 0.0) -> void:
+	var now := Time.get_ticks_msec()
+	if now < _slow_until + _slow_ease_ms:
+		_slow_scale = minf(_slow_scale, scale)
+	else:
+		_slow_scale = scale
+	_slow_until = maxi(_slow_until, now + int(sec * 1000.0))
+	_slow_ease_ms = maxi(_slow_ease_ms, int(ease * 1000.0))
+	_last_hitstop = now
+	_update_scale()
+
+
+## Şu an ağır çekim/hitstop sürüyor mu (testler ve HUD için)
+func time_fx_active() -> bool:
+	return _hitstop_until != 0 or _slow_until != 0
 
 
 func shake(amount: float) -> void:
