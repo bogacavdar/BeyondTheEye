@@ -119,7 +119,7 @@ const TR := {
 	"Skills are 40% larger and deal 25% more damage": "Yeteneklerin %40 daha büyük ve %25 daha güçlü",
 	"Lunar Cycle": "Ay Döngüsü",
 	"Skills recharge 40% faster": "Yeteneklerin %40 daha hızlı dolar",
-	"Phase Shift": "Evre Kayması",
+	"Phase Shift": "Evre Kayması", "Twin Comet": "İkiz Kuyruklu Yıldız", "+1 Dash Charge": "+1 atılma hakkı",
 	"You can dash twice in a row": "Arka arkaya iki kez atılabilirsin",
 	"Shadow Reap": "Gölge Biçişi",
 	"Solar Brand": "Güneş Damgası",

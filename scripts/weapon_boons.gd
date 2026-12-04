@@ -16,7 +16,7 @@ extends RefCounted
 ##  sk_echo       yetenekler yarım güçle bir kez daha çıkar     sk_haste      yetenekler çok daha sık
 ##  sk_empower    yetenekten sonra 3 saldırı çok güçlü          sk_big        yetenekler daha büyük ve güçlü
 ##  ds_strike     atılma geçtiği düşmanları keser               ds_trail      atılma patlayan yıldız izi bırakır
-##  ds_double     arka arkaya iki kez atılabilirsin
+##  ds_double     +1 atılma hakkı (GDD §7.2)
 
 const SLOTS := {
 	"attack": {"name": "ATTACK", "col": Color(1.0, 0.85, 0.5)},
@@ -42,7 +42,7 @@ const BOONS := [
 	{"id": "w_scythe_shock", "weapon": "MOON SCYTHE", "slot": "heavy", "fx": "hv_shock", "name": "Full Moon", "desc": "Your heavy attack bursts into a ring of moonlight"},
 	{"id": "w_scythe_big", "weapon": "MOON SCYTHE", "slot": "skill", "fx": "sk_big", "name": "Wide Eclipse", "desc": "Skills are 40% larger and deal 25% more damage"},
 	{"id": "w_scythe_haste", "weapon": "MOON SCYTHE", "slot": "skill", "fx": "sk_haste", "name": "Lunar Cycle", "desc": "Skills recharge 40% faster"},
-	{"id": "w_scythe_double", "weapon": "MOON SCYTHE", "slot": "dash", "fx": "ds_double", "name": "Phase Shift", "desc": "You can dash twice in a row"},
+	{"id": "w_scythe_double", "weapon": "MOON SCYTHE", "slot": "dash", "fx": "ds_double", "name": "Phase Shift", "desc": "+1 Dash Charge"},
 	{"id": "w_scythe_dstrike", "weapon": "MOON SCYTHE", "slot": "dash", "fx": "ds_strike", "name": "Shadow Reap", "desc": "Dashing through foes cuts them"},
 	# ---------------- GÜNEŞ GÜRZÜ
 	{"id": "w_mace_burn", "weapon": "SUN MACE", "slot": "attack", "fx": "atk_burn", "name": "Solar Brand", "desc": "Your attacks set foes ablaze"},
@@ -60,7 +60,7 @@ const BOONS := [
 	{"id": "w_spear_exec", "weapon": "COMET SPEAR", "slot": "heavy", "fx": "hv_execute", "name": "Perihelion Pierce", "desc": "Your heavy attack deals triple damage to foes below 40% health"},
 	{"id": "w_spear_haste", "weapon": "COMET SPEAR", "slot": "skill", "fx": "sk_haste", "name": "Orbital Return", "desc": "Skills recharge 40% faster"},
 	{"id": "w_spear_emp", "weapon": "COMET SPEAR", "slot": "skill", "fx": "sk_empower", "name": "Tail Fire", "desc": "After a skill, your next 3 attacks deal +60% damage"},
-	{"id": "w_spear_double", "weapon": "COMET SPEAR", "slot": "dash", "fx": "ds_double", "name": "Slingshot", "desc": "You can dash twice in a row"},
+	{"id": "w_spear_double", "weapon": "COMET SPEAR", "slot": "dash", "fx": "ds_double", "name": "Slingshot", "desc": "+1 Dash Charge"},
 	{"id": "w_spear_trail", "weapon": "COMET SPEAR", "slot": "dash", "fx": "ds_trail", "name": "Comet Tail", "desc": "Your dash leaves a trail of stars that explode"},
 	# ---------------- METEOR ZİNCİRİ
 	{"id": "w_chain_chain", "weapon": "METEOR CHAIN", "slot": "attack", "fx": "atk_chain", "name": "Linked Impact", "desc": "Every hit leaps to another nearby foe for half damage"},
@@ -70,7 +70,7 @@ const BOONS := [
 	{"id": "w_chain_echo", "weapon": "METEOR CHAIN", "slot": "skill", "fx": "sk_echo", "name": "Meteor Shower", "desc": "Your skills strike again a moment later at half power"},
 	{"id": "w_chain_big", "weapon": "METEOR CHAIN", "slot": "skill", "fx": "sk_big", "name": "Bigger Rocks", "desc": "Skills are 40% larger and deal 25% more damage"},
 	{"id": "w_chain_dstrike", "weapon": "METEOR CHAIN", "slot": "dash", "fx": "ds_strike", "name": "Wrecking Dash", "desc": "Dashing through foes cuts them"},
-	{"id": "w_chain_double", "weapon": "METEOR CHAIN", "slot": "dash", "fx": "ds_double", "name": "Whiplash", "desc": "You can dash twice in a row"},
+	{"id": "w_chain_double", "weapon": "METEOR CHAIN", "slot": "dash", "fx": "ds_double", "name": "Whiplash", "desc": "+1 Dash Charge"},
 	# ---------------- KENTAUR YAYI
 	{"id": "w_bow_multi", "weapon": "CENTAUR BOW", "slot": "attack", "fx": "atk_multishot", "name": "Volley", "desc": "Every shot becomes three arrows at reduced damage"},
 	{"id": "w_bow_rico", "weapon": "CENTAUR BOW", "slot": "attack", "fx": "atk_ricochet", "name": "Ricochet Star", "desc": "Your arrows bounce to another foe after a hit"},
@@ -79,7 +79,7 @@ const BOONS := [
 	{"id": "w_bow_echo", "weapon": "CENTAUR BOW", "slot": "skill", "fx": "sk_echo", "name": "Twin Quiver", "desc": "Your skills strike again a moment later at half power"},
 	{"id": "w_bow_emp", "weapon": "CENTAUR BOW", "slot": "skill", "fx": "sk_empower", "name": "Focused Aim", "desc": "After a skill, your next 3 shots deal +60% damage"},
 	{"id": "w_bow_trail", "weapon": "CENTAUR BOW", "slot": "dash", "fx": "ds_trail", "name": "Hoof Sparks", "desc": "Your dash leaves a trail of stars that explode"},
-	{"id": "w_bow_double", "weapon": "CENTAUR BOW", "slot": "dash", "fx": "ds_double", "name": "Centaur Gallop", "desc": "You can dash twice in a row"},
+	{"id": "w_bow_double", "weapon": "CENTAUR BOW", "slot": "dash", "fx": "ds_double", "name": "Centaur Gallop", "desc": "+1 Dash Charge"},
 ]
 
 

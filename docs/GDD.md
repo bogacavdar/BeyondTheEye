@@ -133,6 +133,15 @@ Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 gü
 - **Vuruş ağırlığı:** kombonun 3. vuruşu ve ağır ailesi daha uzun hitstop (bitirici 0,13 · ağır 0,15 · kombo ağırı 0,17 sn), belirgin geri itme (normal ×1,2 · bitirici ×1,7 · ağır ×1,9), kamera yakınlaşması, büyük kıvılcım ve ayrı vurgu sesi.
 - **Öldürücü darbe ağır çekimi:** yalnızca seçkin ya da büyük (brute) düşman ölünce 0,3 sn %30 hız (en az 2 sn arayla); son düşmanda oda temizlenme ağır çekimi. Normal düşmanlar ölünce yıldız tozuna dağılıp göğe yükselir (`Juice.ascend`).
 
+### 7.2 Atılma hakları [CEO KARARI, 2026-12-05: "haklardan biri upgrade ile gelmeli… oynanış sırasında da dash sayısı arttıran bir lütuf olmalı"] [KOD]
+- Başlangıçta **1** atılma hakkı. Bekleme süresi `DASH_COOLDOWN = 3 sn` (değişmedi; bekleme azaltan lütuf/harita değerleri ile kısalır).
+- Hak kaldıysa sonraki atılma **0,3 sn** sonra hazır. Son atılmadan tam bekleme süresi sonra **bütün haklar birden dolar**. Hepsi harcanınca tam süre beklenir.
+- Hak artıranlar (toplanır, **tavan 3**):
+  - **Doğum Haritası – İkiz Atılma** (büyük yıldız, kalıcı): +1 hak. (Önceden yanlışlıkla -%25 bekleme veriyordu; açıklamasıyla eşitlendi.)
+  - **Merkür lütfu – İkiz Kuyruklu Yıldız** (`merc_twin`, run içi): +1 hak.
+  - Silah lütufları (`ds_double`: Tırpan Evre Kayması, Mızrak Sapan, Zincir Kırbaç, Yay Kentaur Dörtnalı): +1 hak.
+- HUD: hak sayısı 1'den fazlaysa ATILMA simgesinin altında dolu/boş noktalar.
+
 ## 8. Kontroller [CEO KARARI]
 
 | Eylem | Klavye + fare | Kontrolcü (Xbox düzeni) | Dokunmatik (telefon) |

@@ -440,7 +440,7 @@ func _draw_slots() -> void:
 		elif idx == -3:
 			frac_cd = clampf(hero.heavy_cd / hero.heavy_cd_max, 0.0, 1.0) if hero.heavy_cd_max > 0.0 else 0.0
 		elif idx == -1:
-			frac_cd = clampf(hero.dash_cd / hero.DASH_COOLDOWN, 0.0, 1.0)
+			frac_cd = clampf(hero.dash_cd / maxf(hero.dash_cd_full, 0.01), 0.0, 1.0)
 		else:
 			frac_cd = clampf(hero._parry_cd / hero.PARRY_COOLDOWN, 0.0, 1.0)
 		var is_ready := frac_cd <= 0.0
@@ -465,6 +465,15 @@ func _draw_slots() -> void:
 			if pts.size() >= 3:
 				draw_colored_polygon(pts, Color(0.0, 0.0, 0.05, 0.55))
 		draw_arc(c, sw * 0.5, 0.0, TAU, 48, gold if is_ready else _a(gold, 0.45), 3.0 if is_ready else 1.5, true)
+		if idx == -1 and hero.dash_max > 1:
+			# atılma hakları: simgenin altında dolu/boş noktalar
+			for k in hero.dash_max:
+				var pp := c + Vector2((float(k) - float(hero.dash_max - 1) * 0.5) * 14.0, sw * 0.5 - 11.0)
+				draw_circle(pp, 5.0, Color(0.02, 0.03, 0.1, 0.95))
+				if k < hero.dash_charges:
+					draw_circle(pp, 4.0, gold)
+				else:
+					draw_arc(pp, 4.0, 0.0, TAU, 16, _a(gold, 0.6), 1.2, true)
 		_key_badge(tr(String(sl[0])), c + Vector2(0, -sw * 0.5 - 2.0), is_ready, String(sl[0]))
 		_name_box(name_txt, Vector2(c.x, y0 + sw + 10.0), sw + gap - 10.0, is_ready)
 

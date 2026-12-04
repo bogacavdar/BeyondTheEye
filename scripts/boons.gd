@@ -32,6 +32,7 @@ const BOONS := [
 	{"id": "merc_feet", "planet": "Mercury", "name": "Swift Feet", "desc": "+20% Move Speed", "mods": {"move_speed": 20.0}},
 	{"id": "merc_dash", "planet": "Mercury", "name": "Quicksilver", "desc": "-40% Dash Cooldown", "mods": {"dash_cdr": 40.0}},
 	{"id": "merc_wings", "planet": "Mercury", "name": "Winged Step", "desc": "Dashing through enemies deals 15 damage", "flags": ["dash_strike"]},
+	{"id": "merc_twin", "planet": "Mercury", "name": "Twin Comet", "desc": "+1 Dash Charge", "mods": {"dash_extra": 1.0}},
 	{"id": "merc_haste", "planet": "Mercury", "name": "Quick Mind", "desc": "-25% Skill Cooldowns", "mods": {"haste": 25.0}},
 
 	{"id": "venus_embrace", "planet": "Venus", "name": "Venus Embrace", "desc": "+2% Life Steal", "mods": {"lifesteal": 2.0}},

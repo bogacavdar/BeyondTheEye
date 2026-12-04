@@ -115,7 +115,9 @@ var _frenzy := 0
 var _frenzy_t := 0.0
 var _emp_hits := 0
 var _echoing := false
-var _dash_extra := true
+var dash_charges := 1          # elde kalan atılma hakkı (GDD §7.2)
+var dash_max := 1              # en çok atılma hakkı: 1 + İkiz Atılma (harita) + atılma lütfu, tavan 3
+var dash_cd_full := 3.0        # son hesaplanan tam bekleme süresi (HUD)
 var _dash_refill := 0.0
 var _dash_from := Vector3.ZERO
 
@@ -178,6 +180,9 @@ func _compute_stats() -> void:
 		st["combo_dmg"] = float(st["combo_dmg"]) - 15.0
 	if wb.has("ds_strike"):
 		st["dash_strike"] = true
+	# ATILMA HAKKI (GDD §7.2): başta 1; Doğum Haritası "İkiz Atılma" +1, run lütfu +1; en çok 3
+	dash_max = clampi(1 + int(st.get("dash_extra", 0.0)) + (1 if wb.has("ds_double") else 0), 1, 3)
+	dash_charges = mini(maxi(dash_charges, 0), dash_max) if _dash_refill > 0.0 else dash_max
 	heavy_cd_max = float(kit.get("heavy_cd", 0.0)) * (1.6 if wb.has("hv_star") else 1.0)
 	for i in 3:
 		SKILL_CD[i] = float(kit["skills"][i]["cd"]) * maxf(1.0 - float(st["haste"]) / 100.0, 0.35) * (0.6 if wb.has("sk_haste") else 1.0)
@@ -458,10 +463,10 @@ func _physics_process(delta: float) -> void:
 	_frenzy_t -= delta
 	if _frenzy_t <= 0.0:
 		_frenzy = 0
-	if wb.has("ds_double") and not _dash_extra:
+	if dash_charges < dash_max:
 		_dash_refill -= delta
 		if _dash_refill <= 0.0:
-			_dash_extra = true
+			dash_charges = dash_max   # son atılmadan tam süre sonra bütün haklar dolar
 	for i in 3:
 		skill_cd[i] = maxf(float(skill_cd[i]) - delta, 0.0)
 	if _combo_reset <= 0.0 and state == "free":
@@ -674,12 +679,11 @@ func _start_dash(dir: Vector3) -> void:
 		_leap_h = 0.0
 	dash_dir = dir
 	dash_t = DASH_TIME
-	dash_cd = DASH_COOLDOWN * maxf(1.0 - float(st["dash_cdr"]) / 100.0, 0.3) * float(st.get("dash_mult", 1.0))
-	if wb.has("ds_double") and _dash_extra:
-		# ikinci atılma hemen hazır; harcanan hak tam süre sonra geri gelir
-		_dash_extra = false
-		_dash_refill = dash_cd
-		dash_cd = 0.3
+	dash_cd_full = DASH_COOLDOWN * maxf(1.0 - float(st["dash_cdr"]) / 100.0, 0.3) * float(st.get("dash_mult", 1.0))
+	# hak kaldıysa sonraki atılma 0,3 sn sonra hazır; hepsi bitince tam süre beklenir
+	dash_charges = maxi(dash_charges - 1, 0)
+	_dash_refill = dash_cd_full
+	dash_cd = 0.3 if dash_charges > 0 else dash_cd_full
 	_dash_from = global_position
 	if wb.has("ds_trail"):
 		get_tree().create_timer(DASH_TIME + 0.02).timeout.connect(_dash_trail)

@@ -42,7 +42,7 @@ static func compute(chart: Dictionary, boons: Array = []) -> Dictionary:
 		"dash_dist", "room_heal", "shield", "heal_power", "damage", "crit_dmg", "finisher_dmg", "regen", "crit_chance",
 		"poison_res", "parry_window", "reflect", "boon_rarity", "lifesteal", "poison_dmg", "execute", "luck", "reach",
 		"thrown_dmg", "boss_dmg", "heavy_dmg", "dmg_reduction", "shop_discount", "haste", "planet_power", "dodge",
-		"shadow_time", "counter_dmg", "skill_dmg", "room_shield"]
+		"shadow_time", "counter_dmg", "skill_dmg", "room_shield", "dash_extra"]
 	for k in keys:
 		s[k] = BC.stat_total(chart, k)
 	# büyük yıldızlar (şimdilik oyunda karşılığı olanlar)
@@ -63,7 +63,7 @@ static func compute(chart: Dictionary, boons: Array = []) -> Dictionary:
 	if p.call("Hoarder"): s["dust_gain"] += 20.0
 	if p.call("Hearth"): s["room_heal"] += 5.0
 	if p.call("Shell"): s["shield"] += 25.0
-	if p.call("Twin Dash"): s["dash_cdr"] += 25.0
+	if p.call("Twin Dash"): s["dash_extra"] += 1.0   # +1 atılma hakkı (GDD §7.2)
 	if p.call("Kingslayer"): s["boss_dmg"] += 15.0
 	if p.call("TAURUS STEADFAST"): s["armor"] *= 1.25
 	s["death_door"] = p.call("Death's Door")
