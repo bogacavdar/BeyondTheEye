@@ -107,6 +107,32 @@ Run öncesi Gözlemevi'ndeki **Silah Sunağı**'ndan seçilir, yıldız tozuyla 
 
 Run içinde **silah ustalığı** kapıları silaha özel geliştirmeler verir (`weapon_boons.gd`).
 
+### 7.1 Ek hamleler (kombo çeşitliliği) [CEO KARARI: "dash click gibi şeyler olmalı"] [KOD]
+
+Her silahın kombosu ve ağırına ek 4 hamle; değerler silahın kendi kitinden türetilir (`weapon_kits.gd` `_add_moves`, `MOVE_K`). Gözlemevi kuklasıyla denenebilir; öğreticiye adım eklenmedi.
+
+| Hamle | Girdi | Hasar (silahın ağır saldırısına göre) | Kural |
+|---|---|---|---|
+| Atılma saldırısı | atılırken ya da atılma bittikten sonraki 0,25 sn içinde sol tık | 0,85× | atılmayı hamleye çevirir; bitirici sayılır (sersemletir) |
+| Atılma + ağır | atılırken / hemen sonra sağ tık | 1,1× | ağır bekleme süresine (2 sn, yay 1,5 sn) tabi |
+| Kombo ağırı | kombonun 2. vuruşundan sonra sağ tık | 1,35× | ağır bekleme süresine tabi; ağırın daha geniş (+%15 menzil) ve daha çok iten hâli |
+| Karşı vuruş | başarılı parry'den sonraki 0,6 sn içinde sol tık | 0,9× (garantili kritik → ~1,35×) | parry'den sonra bir kez |
+
+Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 güçlendirme dahil; test ölçümüyle aynı):
+
+| Silah | Kombo (1·2·3) | Ağır | Atılma saldırısı | Atılma + ağır | Kombo ağırı | Karşı vuruş (kritikle) |
+|---|---|---|---|---|---|---|
+| Yıldız Kılıcı | 10,4 · 10,4 · 20,7 | 23,0 | 19,6 ileri delici kesik (70°) | 25,3 dönen kesik (360°) | 31,1 | 20,7 (31,0) |
+| Ay Orağı | 12,7 · 12,7 · 25,3 | 25,3 | 21,5 geniş yay (270°) | 27,8 dönen biçiş (360°) | 34,2 | 22,8 (34,2) |
+| Güneş Gürzü | 19,6 · 19,6 · 36,8 | 34,5 | 29,3 sıçrayıp yere vuruş | 38,0 yere çakılma | 46,6 | 31,1 (46,6) |
+| Kuyruklu Yıldız Mızrağı | 11,5 · 11,5 · 23,0 | 29,9 | 25,4 uzun saplama (5,7 m) | 32,9 sırıkla sıçrayıp çakılma | 40,4 | 26,9 (40,4) |
+| Meteor Zinciri | 8,1 · 8,1 · 16,1 | 18,4 | 15,6 zincir savurma (320°) | 20,2 dönen kasırga | 24,8 | 16,6 (24,8) |
+| Kentaur Yayı | 12 · 12 · 8×3 | 50 | 9×5 ok yelpazesi + geriye sıçrama | 22,5×3 delici ok + geriye sıçrama | 67,5 (deler +2) | 45 (67,5) |
+
+- Her hamlenin ayrı izi ve sesi var: atılma saldırısı beyaza çalan ikinci yay + ışık, atılma+ağır yer halkası, kombo ağırı çift altın halka, karşı vuruş altın yay; gürz/mızrak sıçramasında iniş halkası.
+- **Vuruş ağırlığı:** kombonun 3. vuruşu ve ağır ailesi daha uzun hitstop (bitirici 0,13 · ağır 0,15 · kombo ağırı 0,17 sn), belirgin geri itme (normal ×1,2 · bitirici ×1,7 · ağır ×1,9), kamera yakınlaşması, büyük kıvılcım ve ayrı vurgu sesi.
+- **Öldürücü darbe ağır çekimi:** yalnızca seçkin ya da büyük (brute) düşman ölünce 0,3 sn %30 hız (en az 2 sn arayla); son düşmanda oda temizlenme ağır çekimi. Normal düşmanlar ölünce yıldız tozuna dağılıp göğe yükselir (`Juice.ascend`).
+
 ## 8. Kontroller [CEO KARARI]
 
 | Eylem | Klavye + fare | Kontrolcü (Xbox düzeni) | Dokunmatik (telefon) |
@@ -125,6 +151,12 @@ Run içinde **silah ustalığı** kapıları silaha özel geliştirmeler verir (
 - **Altın uyarı = parry'lenir (Shift). Kızıl uyarı = atıl (Boşluk).**
 - Parry penceresi 0,17 sn (Doğum Haritası/lütuflarla uzar); tam zamanında parry düşmanı sersemletir.
 - Atılma bekleme süresi 3 sn (geliştirmelerle kısalır); atılma sırasında hasar alınmaz.
+- **Animasyon iptali:** saldırının her anı (hazırlık, vuruş, toparlanma) atılmayla iptal edilir (atılma hakkı varsa; bekleme süresi değişmez). Yetenekler ve parry saldırının toparlanma evresini iptal eder.
+- **Otomatik nişan (yumuşak) [Ayarlar: Açık/Kapalı, varsayılan Açık, kaydedilir]:** saldırı ya da yetenek başlarken bakış yönünün ±40° konisi ve ~4,5 m içinde düşman varsa yön en uygun düşmana (açı + mesafe) kilitlenir. Fare kipinde fare yönü, kontrolcü/dokunmatikte çubuk/dokunuş yönü temel alınır.
+- **Parry zaman yavaşlaması:** başarılı parry'de kısa hitstop, ardından ~0,3 sn oyun dörtte bir hızda, sonra 0,2 sn'de yumuşakça normale döner; parlama ve ses var, ekrana yazı yok. Zaman ölçeği tek elden (`fx.gd`) gerçek saatle yönetilir: duraklatmada 1, süre bitince her durumda 1'e döner, sahne değişiminde sıfırlanır.
+- **Kombo sayacı:** 1,5 sn içinde gelen her isabet sayacı artırır; 3. isabetten sonra sağ kenarda "N VURUŞ" (büyüyen yazı + kalan süre çizgisi) ve perdesi hafifçe yükselen tık sesi (tavanlı). Hasar alınca sıfırlanır.
+- **Oda temizlenince zafer anı:** kısa ağır çekim (yumuşak dönüş), prosedürel zafer akoru, düşmanların düştüğü yerlerden ve odanın çevresinden kahramana uçan yıldız tozu zerreleri (ödül tozu hesaba eklenir; bu zerreler görseldir).
+- **Ses:** her silahın kendi prosedürel vuruş katmanı (kılıç metalik, tırpan hışırtı, gürz tok, mızrak delici, zincir şıngırtı, yay kiriş), kritik vuruşa ayrı çın sesi; canı %25 ve altındayken hafif kalp atışı (görsel kenar/bulanıklık yok).
 - Ekran tuş yazıları son kullanılan girişe göre değişir (`GameData.input_mode`: `mouse` / `pad` / `touch`; `sfx.gd` her girişte günceller). HUD yetenek çubuğu fare/klavyede Q·E·R·RMB·SPACE·SHIFT, kontrolcüde LB·RB·RT·Y·A·B gösterir; dokunmatikte çubuk yerine ekran düğmeleri vardır.
 - **E tuşu çakışması [CEO KARARI]:** E hem 2. yetenek hem etkileşim. Kural: bir **durak (Gözlemevi) ya da kapı (dövüş odası) etkileşim menzilindeyken** klavyedeki E **yalnızca etkileşim** yapar, 2. yeteneği atmaz. Menzil dışında (dövüşte) E 2. yetenektir. Kontrolcüde 2. yetenek RB olduğu için etkilenmez.
   - Menzil: Gözlemevi durakları 3,8 m (`hub.gd`, en yakın durak), dövüş kapıları 2,6 m (`room.gd`, `hud.prompt` dolu iken).
