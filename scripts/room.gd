@@ -2537,6 +2537,20 @@ func _on_killed(e) -> void:
 	if e.get("elite") == true:
 		total *= 3
 	_drop_dust(p, total)
+	_kill_pts.append(p)
+	if _kill_pts.size() > 10:
+		_kill_pts.pop_front()
+	# ÖLDÜRÜCÜ DARBE AĞIR ÇEKİMİ: yalnızca seçkin ya da büyük düşmanlarda (son düşman _on_cleared'da);
+	# arka arkaya gelmesin diye en az 2 sn arayla
+	var big: bool = (e.get("elite") == true or String(e.kind) == "brute") and e.get("mini") != true and e.get("pebble") != true
+	if big and alive > 0 and not cleared and Fx.unscaled_t - _kill_slow_t > 2.0:
+		_kill_slow_t = Fx.unscaled_t
+		Fx.slowmo(0.3, 0.3, 0.12)
+		Juice.zoom_punch(2.5, 0.35)
+
+
+var _kill_pts: Array = []        # son öldürülen düşmanların yerleri (zafer anında oradan toz uçar)
+var _kill_slow_t := -100.0
 
 
 ## Bölünen seçkinin küçük kopyası
@@ -2582,6 +2596,20 @@ func _drop_dust(p: Vector3, amount: int) -> void:
 		_mote(p, total / n + (1 if i < total % n else 0))
 
 
+## ZAFER ANI (oda temizlenince): kısa müzik vurgusu ve düşmanların düştüğü yerlerden ve odanın
+## çevresinden kahramana uçan yıldız tozu (ödül tozu hesaba zaten eklenir; bu zerreler görseldir, değer taşımaz)
+func _victory_moment() -> void:
+	Sfx.play("victory", -7.0, 0.0, 0)
+	var pts: Array = _kill_pts.duplicate()
+	for i in 8:
+		var a := TAU * float(i) / 8.0 + randf_range(-0.2, 0.2)
+		pts.append(Vector3(cos(a), 0.0, sin(a)) * randf_range(4.0, ARENA_R - 1.5) + Vector3(0, 1.0, 0))
+	for q in pts:
+		for k in 2:
+			_mote(q, 0)
+	_kill_pts.clear()
+
+
 ## Yıldız tozu zerresi: önce saçılır, sonra kahramana uçar ve toplanır
 func _mote(p: Vector3, value: int) -> void:
 	var m := MeshInstance3D.new()
@@ -2614,7 +2642,7 @@ func _physics_process(delta: float) -> void:
 				GameData.stardust += val
 				GameData.run_dust += val
 				earned += val
-				Sfx.play("coin", -16.0, 0.1, 40, 1.4)
+				Sfx.play("coin", -16.0 if val > 0 else -20.0, 0.1, 40, 1.4 if val > 0 else 1.7)
 				m.queue_free()
 				continue
 		m.set_meta("v", v)
@@ -2820,10 +2848,12 @@ func _on_cleared() -> void:
 	cleared = true
 	# son vuruş: kısa ağır çekim, kamera yakınlaşır, kahramanın çevresinde ışık halkası
 	if not is_boss:
-		Fx.slowmo(0.3, 0.45)
+		Fx.slowmo(0.3, 0.45, 0.25)
 		Juice.zoom_punch(3.0, 0.5)
 		if hero != null and is_instance_valid(hero):
 			Juice.ring_wave(self, hero.global_position, Color(1.0, 0.88, 0.6), 6.0, 0.6)
+		if not is_rest:
+			_victory_moment()
 	var bonus: int = ROOM_BONUS[mini(local_i, ROOM_BONUS.size() - 1)]
 	if reward == "dust":
 		bonus += DUST_REWARD[mini(local_i, DUST_REWARD.size() - 1)]
