@@ -184,6 +184,14 @@ Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 gü
 - Lütuflar kahramana **element** verir; bölgenin elementine göre GÜÇLÜ/ZAYIF çarpanı HUD'da görünür (`elements.gd`).
 - Yükselen burç (12 adet, boss'u yenince açılır), gök yoldaşı (Tilki, Baykuş, Balık, Böcek), Ay Ana tılsımları (5), Satürn mühürleri run'a taşınır.
 
+### 9.1 Ay Sunağı [CEO KARARI, 2026-12-05: eski "Sığınak" dinlenme odası Hades'in çeşme odasına çok benzediği için kaldırıldı] [KOD]
+- Kapı ödülü `rest` artık **AY SUNAĞI** (☽). Çıkma koşulu aynı: can %75'in altındayken %15 ihtimal, Venüs retrosu yoksa.
+- Odada düşman yok; gümüş bir sunak var. 1 sn sonra üç kart açılır, biri seçilir:
+  - **Dolunay:** canın %40'ı dolar (Doğum Haritası "Eve Dönüş" ile ×1,5). Co-op'ta iki oyuncu da iyileşir.
+  - **Hilal:** rastgele bir gezegenin lütuf ekranı açılır; iyileşme yok.
+  - **Yeniay:** bu koşu boyunca en yüksek can -10, hasar +%15. Birden fazla kez alınabilir, toplanır (`run_boons` içinde `altar_new` sayılır).
+- Seçimden sonra kapılar açılır. Odaya girişte otomatik iyileşme yok.
+
 ## 10. Gözlemevi ve kalıcı gelişim [KOD]
 
 | Durak | Ne yapar |

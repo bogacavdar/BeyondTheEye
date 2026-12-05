@@ -156,6 +156,10 @@ func equip(id: String) -> void:
 
 func _compute_stats() -> void:
 	st = Stats.compute(GameData.chart, GameData.run_boons)
+	# AY SUNAĞI – Yeniay (GDD §9.1): her biri bu run için -10 en yüksek can, +%15 hasar
+	var nm := GameData.run_boons.count("altar_new")
+	st["max_hp"] = float(st["max_hp"]) - 10.0 * float(nm)
+	st["damage"] = float(st["damage"]) + 15.0 * float(nm)
 	if GameData.run_rising != "":
 		load("res://scripts/risings.gd").apply(st, GameData.run_rising)
 	if GameData.aspect_eq != "":

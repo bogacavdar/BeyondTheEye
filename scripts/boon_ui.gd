@@ -82,6 +82,13 @@ func _ready() -> void:
 	vb.add_child(_row)
 
 
+const ALTAR := [
+	{"id": "altar_full", "altar": true, "planet": "Moon", "glyph": "\u25CF", "name": "Full Moon", "desc": "Heal 40% of your max health"},
+	{"id": "altar_cres", "altar": true, "planet": "Moon", "glyph": "\u263D", "name": "Crescent", "desc": "Choose a planet blessing. No healing"},
+	{"id": "altar_new", "altar": true, "planet": "Moon", "glyph": "\u25CB", "name": "New Moon", "desc": "For this run: -10 max health, +15% damage"},
+]
+
+
 func open(planet: String) -> void:
 	var info: Dictionary = Boons.PLANETS.get(planet, Boons.PLANETS["Sun"])
 	_col = info["color"]
@@ -179,6 +186,51 @@ func open_weapon(weapon: String) -> void:
 	Sfx.play("heavyhit", -12.0, 0.0, 0, 0.7)
 
 
+## AY SUNAĞI (GDD §9.1): Dolunay iyileştirir, Hilal lütuf verir, Yeniay can karşılığı hasar verir
+func open_altar() -> void:
+	_col = Color(0.6, 0.7, 1.0)
+	_glow.modulate = _col
+	_sky.tint = _col
+	_title.text = tr("MOON ALTAR")
+	_title.add_theme_color_override("font_color", _col.lerp(Color.WHITE, 0.25))
+	_sub.text = tr("Choose a phase of the Moon")
+	if _planet_view != null and is_instance_valid(_planet_view):
+		_planet_view.queue_free()
+	# dönen silah görseli yerine büyük parlak yıldız sembolü
+	var star := UI.label("\u263D\uFE0E", 150, _col, 8)
+	star.add_theme_font_override("font", UI.symbol_font())
+	star.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	star.pivot_offset = Vector2(75, 90)
+	_planet_view = star
+	_planet_slot.add_child(star)
+	star.scale = Vector2(0.4, 0.4)
+	star.modulate.a = 0.0
+	for c in _row.get_children():
+		c.queue_free()
+	var cards := ALTAR
+	var i := 0
+	for b in cards:
+		var card := _card(b)
+		_row.add_child(card)
+		card.modulate.a = 0.0
+		card.scale = Vector2(0.85, 0.85)
+		var ct := card.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+		ct.tween_property(card, "modulate:a", 1.0, 0.35).set_delay(0.35 + 0.12 * float(i))
+		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1
+	_fit_cards.call_deferred()
+	visible = true
+	_choosing = true
+	modulate.a = 0.0
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	tw.tween_property(self, "modulate:a", 1.0, 0.3)
+	tw.tween_property(star, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(star, "modulate:a", 1.0, 0.5)
+	get_tree().paused = true
+	Sfx.play("parry", -8.0, 0.0, 0, 0.6)
+	Sfx.play("coin", -10.0, 0.0, 0, 0.5)
+
+
 func _process(delta: float) -> void:
 	if not visible:
 		return
@@ -208,7 +260,7 @@ func _card(b: Dictionary) -> Button:
 	vb.add_theme_constant_override("separation", 10)
 	vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(vb)
-	var gtxt := String(pinfo["glyph"]) + "︎"
+	var gtxt := String(b.get("glyph", pinfo["glyph"])) + "︎"
 	if b.has("type"):
 		# kavuşum ☌ / karşıtlık ☍: iki gezegen simgesi
 		var p2: Dictionary = Boons.PLANETS[b["planet2"]]
@@ -223,7 +275,7 @@ func _card(b: Dictionary) -> Button:
 		dt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(dt)
-	elif not is_w:
+	elif not is_w and not b.has("altar"):
 		var Elm = load("res://scripts/elements.gd")
 		var el := String(Elm.PLANET_EL.get(String(b["planet"]), ""))
 		if el != "":
@@ -321,7 +373,8 @@ func _choose(id: String, btn: Control) -> void:
 	if not _choosing:
 		return
 	_choosing = false
-	GameData.run_boons.append(id)
+	if not id.begins_with("altar_") or id == "altar_new":
+		GameData.run_boons.append(id)   # Yeniay run boyunca sayılır (hero.gd)
 	if id.begins_with("cj_") or id.begins_with("op_"):
 		load("res://scripts/achievements.gd").unlock("DUO")
 	Sfx.play("parry", -6.0, 0.0, 0, 1.2)

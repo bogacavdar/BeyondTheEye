@@ -603,7 +603,7 @@ func _draw_reward_and_boons() -> void:
 		rname = tr("STARDUST")
 	elif reward == "rest":
 		_text(tr("REWARD"), Vector2(x - 120, y), 14, _a(UI.CREAM, 0.7))
-		rname = tr("SANCTUARY")
+		rname = tr("MOON ALTAR")
 	if rname != "":
 		var nw := _font.get_string_size(rname, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		_strip_rect(Rect2(x - nw - 10.0, y + 22.0, nw + 16.0, 24.0))

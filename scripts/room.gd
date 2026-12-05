@@ -411,9 +411,7 @@ func _ready() -> void:
 	Net.room_ready(self)
 
 	if is_rest:
-		hero.heal(hero.max_hp * 0.4)
-		hud.banner("SANCTUARY", tr("The stars mend your wounds"))
-		_spawn_fountain()
+		_spawn_fountain()   # başlık kart ekranında yazar (üst üste binmesin)
 	elif is_boss:
 		if zone == "pisces":
 			hud.banner("PISCES", tr("The Dreamer"))
@@ -2894,6 +2892,11 @@ func _on_cleared() -> void:
 		Sfx.play("coin", -4.0, 0.0, 0, 0.6)
 		Fx.flash_light(Vector3(0, 3, 0), Color(1.0, 0.85, 0.5), 6.0, 20.0, 1.0)
 	GameData.go_save()
+	if is_rest:
+		await get_tree().create_timer(1.0).timeout
+		if not ended:
+			boon_ui.open_altar()
+		return
 	if reward.begins_with("boon:") and not is_boss:
 		await get_tree().create_timer(1.2).timeout
 		if not ended:
@@ -2908,6 +2911,16 @@ func _on_cleared() -> void:
 
 
 func _on_boon_picked(_id: String) -> void:
+	if _id == "altar_full":
+		# Dolunay: canın %40'ı (Doğum Haritası "Eve Dönüş" ile %50 fazla)
+		var hm := 1.5 if load("res://scripts/birth_chart.gd").has_power(GameData.chart, "Homeward") else 1.0
+		hero.heal(hero.max_hp * 0.4 * hm)
+		if hero2 != null and is_instance_valid(hero2) and not hero2.dead:
+			hero2.heal(hero2.max_hp * 0.4 * hm)
+	elif _id == "altar_cres":
+		# Hilal: rastgele bir gezegenin lütfu; seçince kapılar açılır
+		boon_ui.open(Boons.random_planet())
+		return
 	Net.sync_boons()
 	hero.refresh_stats()
 	_spawn_doors()
@@ -2949,7 +2962,7 @@ func _door_info(type: String) -> Dictionary:
 		"dust":
 			return {"glyph": "\u2726", "color": Color(1.0, 0.9, 0.6), "label": "STARDUST", "title": tr("STARDUST")}
 		"rest":
-			return {"glyph": "\u2665", "color": Color(0.6, 0.95, 0.8), "label": "SANCTUARY", "title": tr("SANCTUARY")}
+			return {"glyph": "\u263D", "color": Color(0.78, 0.86, 1.0), "label": "MOON ALTAR", "title": tr("MOON ALTAR")}
 		"boss":
 			if zone == "pisces":
 				return {"glyph": "\u2653", "color": Color(0.85, 0.65, 1.0), "label": "PISCES", "title": tr("FACE PISCES")}
@@ -3119,12 +3132,12 @@ func _spawn_fountain() -> void:
 	basin.top_radius = 1.4
 	basin.bottom_radius = 1.6
 	basin.height = 0.5
-	_mesh(basin, Vector3(0, 0.25, 0), _mat(Color(0.95, 0.8, 0.42), 0.9, 0.38), root)
+	_mesh(basin, Vector3(0, 0.25, 0), _mat(Color(0.72, 0.76, 0.88), 0.9, 0.3), root)   # Ay Sunağı: gümüş taş
 	var water := CylinderMesh.new()
 	water.top_radius = 1.25
 	water.bottom_radius = 1.25
 	water.height = 0.05
-	_mesh(water, Vector3(0, 0.5, 0), _glow(Color(0.6, 0.95, 0.85), 2.5), root)
+	_mesh(water, Vector3(0, 0.5, 0), _glow(Color(0.78, 0.86, 1.0), 2.5), root)
 	var p := CPUParticles3D.new()
 	p.amount = 50
 	p.lifetime = 2.0
@@ -3132,7 +3145,7 @@ func _spawn_fountain() -> void:
 	sm.radius = 0.04
 	sm.height = 0.08
 	p.mesh = sm
-	p.material_override = _glow(Color(0.7, 1.0, 0.9), 5.0)
+	p.material_override = _glow(Color(0.85, 0.9, 1.0), 5.0)
 	p.direction = Vector3.UP
 	p.spread = 15.0
 	p.gravity = Vector3(0, -1.0, 0)
@@ -3140,7 +3153,7 @@ func _spawn_fountain() -> void:
 	p.initial_velocity_max = 3.5
 	p.position = Vector3(0, 0.6, 0)
 	root.add_child(p)
-	_light_at(Vector3(0, 1.5, 0), Color(0.6, 1.0, 0.85), root)
+	_light_at(Vector3(0, 1.5, 0), Color(0.75, 0.85, 1.0), root)
 	_next_wave_t = 2.0
 
 
