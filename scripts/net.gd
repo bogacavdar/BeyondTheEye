@@ -189,7 +189,7 @@ func _c_goto(data: Dictionary) -> void:
 	GD.retro = data["retro"]
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file("res://scenes/room.tscn")
+	Curtain.go("res://scenes/room.tscn")
 
 
 ## Host lütuf seçince client'ın kahramanı da aynı lütuflarla güçlenir

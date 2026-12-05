@@ -578,7 +578,7 @@ func _finish(show_card: bool) -> void:
 
 func _leave() -> void:
 	get_tree().paused = false
-	get_tree().change_scene_to_file(HUB_SCENE if replay else ROOM_SCENE)
+	Curtain.go(HUB_SCENE if replay else ROOM_SCENE)
 
 
 ## Duraklat menüsündeki ÖĞRETİCİYİ ATLA (onay yok)

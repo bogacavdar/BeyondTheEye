@@ -1032,9 +1032,9 @@ func _start_with_rising(id: String) -> void:
 	# ÖĞRETİCİ (GDD §14.1): öğreticiyi görmemiş oyuncunun ilk tek kişilik run'ında, ilk odadan önce
 	if not GameData.tutorial_done and not GameData.coop and not Net.online():
 		GameData.tutorial_replay = false
-		get_tree().change_scene_to_file(TUTORIAL_SCENE)
+		Curtain.go(TUTORIAL_SCENE)
 		return
-	get_tree().change_scene_to_file(ROOM_SCENE)
+	Curtain.go(ROOM_SCENE)
 
 
 ## ANTRENMAN: öğreticiyi tekrar oynat (run başlamaz, bayrak değişmez, sonunda Gözlemevine dönülür)

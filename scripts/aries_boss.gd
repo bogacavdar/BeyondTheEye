@@ -937,7 +937,12 @@ const AI_MODEL := "res://assets/models3d/aries_boss.glb"
 func _try_ai_model() -> void:
 	if get_script() != load("res://scripts/aries_boss.gd") or not ResourceLoader.exists(AI_MODEL):
 		return
-	var ps := load(AI_MODEL) as PackedScene
+	var ps: PackedScene = null
+	var stt := ResourceLoader.load_threaded_get_status(AI_MODEL)
+	if stt == ResourceLoader.THREAD_LOAD_IN_PROGRESS or stt == ResourceLoader.THREAD_LOAD_LOADED:
+		ps = ResourceLoader.load_threaded_get(AI_MODEL) as PackedScene   # Koç odalarında önceden yüklendi
+	else:
+		ps = load(AI_MODEL) as PackedScene
 	if ps == null:
 		return
 	for c in vis.get_children():

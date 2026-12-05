@@ -410,6 +410,11 @@ func _ready() -> void:
 	_grade()
 	Net.room_ready(self)
 
+	if is_boss:
+		_preloaded.append(load("res://scripts/portraits.gd").tex(zone))   # §16.1: boss kartı portresi perde arkasında yüklensin
+	if zone == "aries" and not is_boss and ResourceLoader.exists(AriesScript.AI_MODEL) \
+			and ResourceLoader.load_threaded_get_status(AriesScript.AI_MODEL) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		ResourceLoader.load_threaded_request(AriesScript.AI_MODEL)   # §16.1: boss anında 165 ms takılma olmasın
 	if is_rest:
 		_spawn_fountain()   # başlık kart ekranında yazar (üst üste binmesin)
 	elif is_boss:
@@ -3087,7 +3092,16 @@ func _save_hp2(heal: float) -> void:
 	GameData.run_hp2 = minf(h2 + hero2.max_hp * heal, hero2.max_hp)
 
 
+var _leaving := false
+var _preloaded: Array = []   # perde arkasında önceden yüklenen kaynaklar (önbellekte kalsın diye tutulur)
+
 func _enter_door(type: String) -> void:
+	# perde kapanırken kapı bir daha tetiklenmesin (GDD §16.1)
+	if _leaving:
+		return
+	_leaving = true
+	if hero != null and is_instance_valid(hero):
+		hero.frozen = true
 	if _door_hint:
 		hud.door_hint = ""
 		GameData.mark_hint("doors")   # §19.3: kapı seçilince yazılır
@@ -3103,7 +3117,7 @@ func _enter_door(type: String) -> void:
 		_save_hp2(0.5)
 		GameData.go_save()
 		Sfx.play("dash", -4.0, 0.0, 0, 0.4)
-		get_tree().change_scene_to_file(ROOM_SCENE)
+		Curtain.go(ROOM_SCENE)
 		return
 	if type == "taurus_gate" or type == "gemini_gate" or type == "cancer_gate" or type == "leo_gate" or type == "virgo_gate" or type == "libra_gate" or type == "scorpio_gate" or type == "sagittarius_gate" or type == "capricorn_gate" or type == "aquarius_gate" or type == "pisces_gate":
 		# sonraki bölgeye geçiş: kısa bir nefes (canın %30'u yenilenir) ve ilk odada bir lütuf
@@ -3113,7 +3127,7 @@ func _enter_door(type: String) -> void:
 		_save_hp2(0.3)
 		GameData.go_save()
 		Sfx.play("dash", -4.0, 0.0, 0, 0.5)
-		get_tree().change_scene_to_file(ROOM_SCENE)
+		Curtain.go(ROOM_SCENE)
 		return
 	GameData.run_room = room_i + 1
 	GameData.run_reward = type
@@ -3121,7 +3135,7 @@ func _enter_door(type: String) -> void:
 	_save_hp2(0.0)
 	GameData.go_save()
 	Sfx.play("dash", -4.0, 0.0, 0, 0.6)
-	get_tree().change_scene_to_file(ROOM_SCENE)
+	Curtain.go(ROOM_SCENE)
 
 
 ## Sığınak: ortada şifa veren bir ışık çeşmesi, kısa süre sonra kapılar açılır
@@ -3650,4 +3664,4 @@ func _leave() -> void:
 	GameData.go_save()
 	get_tree().paused = false
 	Engine.time_scale = 1.0
-	get_tree().change_scene_to_file(HUB_SCENE)
+	Curtain.go(HUB_SCENE)

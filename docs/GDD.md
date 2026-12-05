@@ -843,6 +843,11 @@ Bütün denge ölçümleri bu profillerle, profil başına **3 tekrar**la yapıl
 - **Dolunay** her bölümün göğünde; boss ölümünde burcun takımyıldızı göğe çizilir.
 - **Yazılar:** Cinzel benzeri oymalı serif altın yazı. **Arayüz:** ince altın çerçeveler, burç sembolleri.
 
+### 16.1 Akıcılık: geçiş perdesi ve ön yükleme [CEO İSTEĞİ, 2026-12-05: "yeni odalara geçerken, boss sahnelerinde takılma"] [KOD]
+- **Geçiş perdesi** (`curtain.gd`, autoload `Curtain`): kapıdan geçişte, Gözlemevi→run ve run→Gözlemevi geçişinde 0,14 sn koyu lacivert perde kapanır, sahne değişir, yeni sahnenin ilk 4 karesi perde arkasında çizilir, perde 0,22 sn'de açılır. Oda kurulumu (ölçüm: 45–85 ms) perde arkasında kalır. Perde kapanırken kahraman donar, kapı ikinci kez tetiklenmez.
+- **Ön yükleme:** Koç odalarında Koç boss'unun 3D modeli arka planda yüklenir (boss anındaki 165 ms takılma → ~10 ms). Boss odasında boss kartı portresi oda kurulurken yüklenir (boss girişindeki 19–26 ms → 8–13 ms).
+- Ölçümler test ortamında işlemci tarafıdır (ekran kartı yok); ekran kartındaki gölgelendirici derleme takılmaları ölçülmedi.
+
 ## 17. Yol haritası
 
 | # | Adım | Durum |

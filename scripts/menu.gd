@@ -259,7 +259,7 @@ func _build_settings() -> Control:
 ## Yarım kalan run'a kaldığı odadan devam et
 func _continue_run() -> void:
 	GameData.resume_run()
-	get_tree().change_scene_to_file("res://scenes/room.tscn")
+	Curtain.go("res://scenes/room.tscn")
 
 
 func _set_lang(code: String) -> void:
