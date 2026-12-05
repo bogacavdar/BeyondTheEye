@@ -23,6 +23,7 @@ var settings_panel
 var emblem: TextureRect
 var flags: Array = []
 var slots_box: VBoxContainer
+const SLOT_W := 700.0
 var _del_armed := 0
 
 
@@ -178,7 +179,7 @@ func _build_ui() -> void:
 
 	var col := VBoxContainer.new()
 	col.position = Vector2(150, 70)
-	col.custom_minimum_size = Vector2(560, 0)
+	col.custom_minimum_size = Vector2(SLOT_W, 0)
 	col.add_theme_constant_override("separation", 14)
 	root.add_child(col)
 
@@ -272,6 +273,7 @@ func _set_lang(code: String) -> void:
 
 
 func _show_main() -> void:
+	emblem.visible = true
 	main_box.visible = true
 	settings_panel.visible = false
 	slots_box.visible = false
@@ -293,6 +295,7 @@ func _show_slots() -> void:
 	main_box.visible = false
 	settings_panel.visible = false
 	slots_box.visible = true
+	emblem.visible = false   # üç yuva ekrana sığsın
 	_del_armed = 0
 	_build_slots()
 
@@ -312,65 +315,62 @@ func _build_slots() -> void:
 
 
 func _slot_row(n: int) -> Control:
+	# üç yuva hep aynı boyda: sabit genişlik, üç metin satırı ayrılmış, düğmeler altta yan yana
 	var info: Dictionary = GameData.slot_summary(n)
 	var p := UI.panel()
-	p.custom_minimum_size = Vector2(560, 0)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	p.add_child(row)
-	var txt := VBoxContainer.new()
-	txt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(txt)
-	txt.add_child(UI.label(tr("JOURNEY") + " " + ROMAN[n - 1], 22, UI.GOLD, 2))
+	p.custom_minimum_size = Vector2(SLOT_W, 0)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 6)
+	p.add_child(vb)
+	var lines: Array = [tr("JOURNEY") + " " + ROMAN[n - 1], "", ""]
 	if info.is_empty():
-		txt.add_child(UI.label("EMPTY", 15, UI.GOLD_DIM))
+		lines[1] = tr("EMPTY")
 	else:
-		var line := "%s %d  ·  %s %d  ·  %s %d" % [tr("DUST"), int(info["dust"]), tr("STARS"), int(info["stars"]),
+		lines[1] = "%s %d  ·  %s %d  ·  %s %d" % [tr("DUST"), int(info["dust"]), tr("STARS"), int(info["stars"]),
 			tr("WEAPONS"), int(info["weapons"])]
-		txt.add_child(UI.label(line, 15, UI.CREAM))
 		var extra := tr("ARIES DEFEATED") if bool(info["aries"]) else ""
-		if bool(info.get("taurus", false)):
-			extra = tr("ARIES & TAURUS DEFEATED")
-		if bool(info.get("gemini", false)):
-			extra = tr("ARIES, TAURUS & GEMINI DEFEATED")
-		if bool(info.get("cancer", false)):
-			extra = tr("FOUR CONSTELLATIONS RESTORED")
-		if bool(info.get("leo", false)):
-			extra = tr("FIVE CONSTELLATIONS RESTORED")
-		if bool(info.get("virgo", false)):
-			extra = tr("SIX CONSTELLATIONS RESTORED")
-		if bool(info.get("libra", false)):
-			extra = tr("SEVEN CONSTELLATIONS RESTORED")
-		if bool(info.get("scorpio", false)):
-			extra = tr("EIGHT CONSTELLATIONS RESTORED")
-		if bool(info.get("sagittarius", false)):
-			extra = tr("NINE CONSTELLATIONS RESTORED")
-		if bool(info.get("capricorn", false)):
-			extra = tr("TEN CONSTELLATIONS RESTORED")
-		if bool(info.get("aquarius", false)):
-			extra = tr("ELEVEN CONSTELLATIONS RESTORED")
-		if bool(info.get("pisces", false)):
-			extra = tr("ALL TWELVE CONSTELLATIONS RESTORED")
+		var prog := [["taurus", "ARIES & TAURUS DEFEATED"], ["gemini", "ARIES, TAURUS & GEMINI DEFEATED"],
+			["cancer", "FOUR CONSTELLATIONS RESTORED"], ["leo", "FIVE CONSTELLATIONS RESTORED"], ["virgo", "SIX CONSTELLATIONS RESTORED"],
+			["libra", "SEVEN CONSTELLATIONS RESTORED"], ["scorpio", "EIGHT CONSTELLATIONS RESTORED"],
+			["sagittarius", "NINE CONSTELLATIONS RESTORED"], ["capricorn", "TEN CONSTELLATIONS RESTORED"],
+			["aquarius", "ELEVEN CONSTELLATIONS RESTORED"], ["pisces", "ALL TWELVE CONSTELLATIONS RESTORED"]]
+		for pr in prog:
+			if bool(info.get(String(pr[0]), false)):
+				extra = tr(String(pr[1]))
 		if int(info["run_room"]) >= 0:
 			extra += ("  ·  " if extra != "" else "") + tr("RUN IN PROGRESS") + " (%d)" % (int(info["run_room"]) + 1)
-		if extra != "":
-			txt.add_child(UI.label(extra, 14, UI.GOLD_DIM))
-	var btns := VBoxContainer.new()
-	btns.add_theme_constant_override("separation", 6)
-	row.add_child(btns)
+		lines[2] = extra
+	var sizes := [22, 15, 14]
+	var cols := [UI.GOLD, UI.GOLD_DIM if info.is_empty() else UI.CREAM, UI.GOLD_DIM]
+	for k in 3:
+		var lb := UI.label(String(lines[k]) if String(lines[k]) != "" else " ", sizes[k], cols[k], 2 if k == 0 else 0)
+		lb.clip_text = true
+		lb.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		vb.add_child(lb)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 6)
+	vb.add_child(gap)
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	vb.add_child(btns)
+	var add_btn := func(b: Button) -> void:
+		b.custom_minimum_size = Vector2(0, 52)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		btns.add_child(b)
 	if not info.is_empty() and int(info["run_room"]) >= 0:
 		var bc := UI.button("CONTINUE", 18)
 		bc.pressed.connect(func():
 			GameData.select_slot(n)
 			_continue_run())
-		btns.add_child(bc)
+		add_btn.call(bc)
 	var bp := UI.button("NEW JOURNEY" if info.is_empty() else "OBSERVATORY", 18)
 	bp.pressed.connect(func():
 		GameData.select_slot(n)
 		get_tree().change_scene_to_file(HUB_SCENE))
-	btns.add_child(bp)
+	add_btn.call(bp)
 	if not info.is_empty():
-		var bd := UI.button("DELETE" if _del_armed != n else "SURE? DELETE", 15, Color(1.0, 0.45, 0.4))
+		var bd := UI.button("DELETE" if _del_armed != n else "SURE? DELETE", 18, Color(1.0, 0.45, 0.4))
 		bd.pressed.connect(func():
 			if _del_armed == n:
 				GameData.delete_slot(n)
@@ -379,5 +379,5 @@ func _slot_row(n: int) -> Control:
 				_del_armed = n
 			Sfx.play("switch", -12.0, 0.0, 0, 0.9)
 			_build_slots())
-		btns.add_child(bd)
+		add_btn.call(bd)
 	return p
