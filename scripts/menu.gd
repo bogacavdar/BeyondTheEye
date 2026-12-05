@@ -25,6 +25,11 @@ var flags: Array = []
 var slots_box: VBoxContainer
 const SLOT_W := 700.0
 var _del_armed := 0
+var _sign_lbls: Array = []      # çarktaki 12 burç sembolü
+var _sun_sign := 0              # Güneş'in bugünkü burcu (tropikal takvim)
+var _orbs: Array = []           # çarkın dış halkasında dolanan küçük gezegenler
+var _title: Label
+var _sun_ring: MeshInstance3D   # Güneş'in burcunun çevresinde nabız gibi atan altın halka
 
 
 func _ready() -> void:
@@ -132,6 +137,7 @@ func _build_wheel() -> void:
 		sg.position = Vector3(cos(mid) * 1.75, sin(mid) * 1.75, 0.02)
 		sg.rotation.z = mid - PI * 0.5
 		inner.add_child(sg)
+		_sign_lbls.append(sg)
 		var star := MeshInstance3D.new()
 		var sm := SphereMesh.new()
 		sm.radius = 0.04
@@ -140,6 +146,29 @@ func _build_wheel() -> void:
 		star.material_override = Fx.emissive(Color(1.0, 0.9, 0.6), 6.0)
 		star.position = Vector3(cos(a) * 3.3, sin(a) * 3.3, 0)
 		inner.add_child(star)
+	# Güneş'in bugünkü burcunu çevreleyen halka
+	_sun_sign = _sun_sign_today()
+	var sl: Label3D = _sign_lbls[_sun_sign]
+	_sun_ring = MeshInstance3D.new()
+	var rtm := TorusMesh.new()
+	rtm.inner_radius = 0.36
+	rtm.outer_radius = 0.4
+	rtm.rings = 48
+	_sun_ring.mesh = rtm
+	_sun_ring.material_override = Fx.emissive(Color(1.0, 0.68, 0.22), 1.2)
+	_sun_ring.rotation.x = PI * 0.5
+	_sun_ring.position = sl.position + Vector3(0, 0, 0.01)
+	inner.add_child(_sun_ring)
+	# dış halkada yavaşça dolanan üç küçük gezegen (her biri kendi hızında)
+	for k in 3:
+		var o := MeshInstance3D.new()
+		var om := SphereMesh.new()
+		om.radius = 0.06 - 0.012 * float(k)
+		om.height = om.radius * 2.0
+		o.mesh = om
+		o.material_override = Fx.emissive([Color(0.75, 0.85, 1.0), Color(1.0, 0.6, 0.45), Color(0.85, 1.0, 0.8)][k], 2.5)
+		wheel.add_child(o)
+		_orbs.append([o, randf() * TAU, [0.21, -0.13, 0.33][k], [3.55, 3.75, 3.42][k]])
 	# merkezde parlayan güneş
 	var sun := MeshInstance3D.new()
 	var s2 := SphereMesh.new()
@@ -159,6 +188,20 @@ func _build_wheel() -> void:
 func _process(delta: float) -> void:
 	t += delta
 	inner.rotation.z += delta * 0.06
+	# Güneş'in bugünkü burcu çarkta nefes alır gibi parlar
+	for i in _sign_lbls.size():
+		var lb: Label3D = _sign_lbls[i]
+		if i == _sun_sign:
+			var k := 0.5 + 0.5 * sin(t * 2.2)
+			lb.scale = Vector3.ONE * (1.06 + 0.06 * k)
+			if _sun_ring != null:
+				(_sun_ring.material_override as StandardMaterial3D).emission_energy_multiplier = 0.7 + 1.1 * k
+				_sun_ring.scale = Vector3.ONE * (1.0 + 0.08 * k)
+	for o in _orbs:
+		o[1] = float(o[1]) + float(o[2]) * delta
+		(o[0] as Node3D).position = Vector3(cos(float(o[1])) * float(o[3]), sin(float(o[1])) * float(o[3]), 0.05)
+	if _title != null and _title.material != null:
+		(_title.material as ShaderMaterial).set_shader_parameter("t", t)
 	wheel.rotation.y = -0.35 + sin(t * 0.25) * 0.08
 	if emblem != null:
 		emblem.modulate.a = 0.9 + 0.1 * sin(t * 1.5)
@@ -169,7 +212,16 @@ func _process(delta: float) -> void:
 # ---------------------------------------------------------------- arayüz
 
 func _build_ui() -> void:
+	# arka plan efektleri: göz kırpan yıldız tozu ve arada bir kayan yıldız (arayüzün altında)
+	var fxl := CanvasLayer.new()
+	fxl.layer = 0
+	add_child(fxl)
+	var mfx := MenuFx.new()
+	mfx.set_anchors_preset(Control.PRESET_FULL_RECT)
+	mfx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fxl.add_child(mfx)
 	var layer := CanvasLayer.new()
+	layer.layer = 1
 	add_child(layer)
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -193,6 +245,13 @@ func _build_ui() -> void:
 
 	var title := UI.label("BEYOND THE EYE", 70, UI.GOLD, 0)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# başlıkta arada bir soldan sağa geçen ince altın parıltı (bulanıklık yok)
+	var sh := Shader.new()
+	sh.code = "shader_type canvas_item;\nuniform float t = 0.0;\nvoid fragment() {\n\tvec4 c = texture(TEXTURE, UV) * COLOR;\n\tfloat cyc = mod(t, 7.0) / 1.4 - 0.3;\n\tfloat x = SCREEN_UV.x * 1.0 - SCREEN_UV.y * 0.25;\n\tfloat band = smoothstep(0.035, 0.0, abs(x - cyc * 0.55));\n\tc.rgb += vec3(1.0, 0.95, 0.8) * band * 0.75 * c.a;\n\tCOLOR = c;\n}"
+	var shm := ShaderMaterial.new()
+	shm.shader = sh
+	title.material = shm
+	_title = title
 	col.add_child(title)
 	col.add_child(UI.divider(320))
 	var sub := UI.label("LOOK BEYOND THE VISIBLE", 22, UI.GOLD, 0)
@@ -220,6 +279,19 @@ func _build_ui() -> void:
 	var b_quit := UI.button("QUIT")
 	b_quit.pressed.connect(func(): get_tree().quit())
 	main_box.add_child(b_quit)
+
+	# GÖKYÜZÜ BUGÜN: Güneş'in burcu ve Ay'ın evresi (bilgisayarın tarihine göre)
+	_sun_sign = _sun_sign_today()
+	var names := ["ARIES", "TAURUS", "GEMINI", "CANCER", "LEO", "VIRGO", "LIBRA", "SCORPIO", "SAGITTARIUS", "CAPRICORN", "AQUARIUS", "PISCES"]
+	var sky_txt := tr("THE SUN IS IN %s") % (SIGNS[_sun_sign] + "\uFE0E " + tr(names[_sun_sign])) + "   ·   " + tr("MOON: %s") % tr(_moon_phase_today())
+	var skl := UI.label(sky_txt, 18, UI.GOLD, 0)
+	skl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	skl.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	skl.offset_left = 150.0
+	skl.offset_right = 150.0 + SLOT_W
+	skl.offset_top = -70.0
+	skl.offset_bottom = -44.0
+	root.add_child(skl)
 
 	var ver := UI.label("v0.5 · early prototype", 15, UI.GOLD_DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -381,3 +453,77 @@ func _slot_row(n: int) -> Control:
 			_build_slots())
 		add_btn.call(bd)
 	return p
+
+
+# ---------------------------------------------------------------- gökyüzü bugün
+
+## Güneş'in tropikal burcu (yaklaşık sınır tarihleri; sınır günlerinde yıla göre ±1 gün kayabilir)
+static func _sun_sign_today() -> int:
+	var d := Time.get_date_dict_from_system()
+	var md := int(d["month"]) * 100 + int(d["day"])
+	var starts := [321, 420, 521, 621, 723, 823, 923, 1023, 1122, 1222]   # Koç ... Oğlak başlangıçları
+	if md >= 1222 or md < 120:
+		return 9    # Oğlak
+	if md < 219:
+		return 10   # Kova
+	if md < 321:
+		return 11   # Balık
+	var idx := 0
+	for i in starts.size():
+		if md >= int(starts[i]):
+			idx = i
+	return idx
+
+
+## Ay'ın evresi: 6 Ocak 2000 18:14 UTC yeniayından bu yana geçen süre / 29,53 günlük ay döngüsü
+static func _moon_phase_today() -> String:
+	var now := Time.get_unix_time_from_system()
+	var ref := 947182440.0
+	var age := fmod((now - ref) / 86400.0, 29.530588853)
+	if age < 0.0:
+		age += 29.530588853
+	var names := ["NEW MOON", "WAXING CRESCENT", "FIRST QUARTER", "WAXING GIBBOUS", "FULL MOON", "WANING GIBBOUS", "LAST QUARTER", "WANING CRESCENT"]
+	return names[int(floor((age / 29.530588853) * 8.0 + 0.5)) % 8]
+
+
+## Arka plan: göz kırpan altın tozlar + arada bir çapraz kayan yıldız (keskin çizgi, bulanıklık yok)
+class MenuFx extends Control:
+	var _t := 0.0
+	var _dust: Array = []
+	var _shoot: Array = []   # [başlangıç, yön, yaş, ömür, uzunluk]
+	var _next := 2.5
+
+	func _ready() -> void:
+		for i in 70:
+			_dust.append([Vector2(randf(), randf()), randf_range(0.8, 2.2), randf() * TAU, randf_range(0.5, 1.6)])
+
+	func _process(delta: float) -> void:
+		_t += delta
+		_next -= delta
+		if _next <= 0.0 and _shoot.is_empty():   # aynı anda en çok bir kayan yıldız
+			_next = randf_range(5.0, 10.0)
+			var start := Vector2(randf_range(0.15, 0.95) * size.x, randf_range(0.02, 0.35) * size.y)
+			var dir := Vector2(-1.0, 0.45).normalized().rotated(randf_range(-0.2, 0.2))
+			_shoot.append([start, dir, 0.0, randf_range(0.7, 1.1), randf_range(160.0, 260.0)])
+		for s in _shoot:
+			s[2] = float(s[2]) + delta
+		_shoot = _shoot.filter(func(s): return float(s[2]) < float(s[3]))
+		queue_redraw()
+
+	func _draw() -> void:
+		for d in _dust:
+			var p: Vector2 = d[0]
+			var tw := 0.5 + 0.5 * sin(_t * float(d[3]) + float(d[2]))
+			draw_circle(Vector2(p.x * size.x, p.y * size.y), float(d[1]) * (0.6 + 0.4 * tw), Color(1.0, 0.9, 0.65, 0.12 + 0.4 * tw))
+		for s in _shoot:
+			var k: float = float(s[2]) / float(s[3])
+			var head: Vector2 = s[0] + s[1] * (900.0 * float(s[2]))
+			var a := sin(k * PI)
+			var n := 10
+			for i in n:
+				var f0 := float(i) / float(n)
+				var f1 := float(i + 1) / float(n)
+				var p0: Vector2 = head - s[1] * float(s[4]) * f0
+				var p1: Vector2 = head - s[1] * float(s[4]) * f1
+				draw_line(p0, p1, Color(1.0, 0.93, 0.75, a * (1.0 - f0) * 0.9), 2.2 * (1.0 - f0) + 0.4, true)
+			draw_circle(head, 2.4, Color(1.0, 0.97, 0.88, a))
