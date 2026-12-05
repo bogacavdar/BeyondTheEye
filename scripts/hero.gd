@@ -511,6 +511,7 @@ func _physics_process(delta: float) -> void:
 			move = move.normalized()
 		# Hades II gibi: atılma tuşunu basılı tutmaya devam edersen atılmadan sonra koşarsın
 		sprinting = (_held("sprint") or _held("dash")) and move.length() > 0.1 and state == "free"
+		_pad_skill_tick(delta)
 		_read_actions(move)
 
 	var spd_now := SPEED * (1.0 + float(st["move_speed"]) / 100.0) * (SPRINT_MULT if sprinting else 1.0)
@@ -630,6 +631,8 @@ func _read_actions(move: Vector3) -> void:
 		Sfx.play("switch", -14.0, 0.05, 0, 0.7)
 		return
 	for i in 3:
+		if _pad_mode():
+			break   # kontrolcü: yetenekler _pad_skill_tick'te (bas-bırak / basılı tut-hedefle)
 		if i == 1 and interact_near and pad_dev < 0 and Input.is_physical_key_pressed(KEY_E):
 			continue
 		if _jp("skill_%d" % (i + 1)) and float(skill_cd[i]) <= 0.0 and dash_t <= 0.0:
@@ -1188,6 +1191,118 @@ func _heartbeat(delta: float) -> void:
 
 # ---------------------------------------------------------------- yetenekler
 
+# ---------------------------------------------------------------- kontrolcüde yetenek hedefleme (GDD §8.1)
+## Kısa bas-bırak: en yakın düşmana atılır. Basılı tut: yerde halka çıkar, sağ çubukla istenen yere
+## götürülür (çubuğu ne kadar yatırırsan o kadar uzak, en çok SK_AIM_MAX m), bırakınca oraya atılır.
+const SK_TAP := 0.18
+const SK_AIM_MAX := 10.0
+var _sk_hold := -1
+var _sk_hold_t := 0.0
+var _sk_point := Vector3.ZERO
+var _sk_ring: MeshInstance3D = null
+var _sk_manual := false
+
+
+func _pad_mode() -> bool:
+	return pad_dev >= 0 or GameData.input_mode == "pad"
+
+
+func _pad_skill_tick(delta: float) -> void:
+	if not _pad_mode():
+		_sk_cancel()
+		return
+	if _sk_hold < 0:
+		for i in 3:
+			if _jp("skill_%d" % (i + 1)):
+				_sk_hold = i
+				_sk_hold_t = 0.0
+				_sk_point = _nearest_point()
+				break
+		return
+	var act := "skill_%d" % (_sk_hold + 1)
+	if _held(act):
+		_sk_hold_t += delta
+		if _sk_hold_t >= SK_TAP:
+			var adev := pad_dev if pad_dev >= 0 else GameData.p1_pad
+			var rs := Vector2(Input.get_joy_axis(adev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(adev, JOY_AXIS_RIGHT_Y))
+			if rs.length() > 0.25 and camera != null:
+				var b: Basis = camera.global_transform.basis
+				var fwd := -b.z
+				fwd.y = 0.0
+				var right := b.x
+				right.y = 0.0
+				var dir := (right.normalized() * rs.x - fwd.normalized() * rs.y).normalized()
+				_sk_point = global_position + dir * SK_AIM_MAX * minf(rs.length(), 1.0)
+				_sk_point.y = 0.0
+			_show_ring(_sk_point)
+		return
+	# bırakıldı: kısa basışta en yakın düşman, uzun basışta halkanın yeri
+	var i := _sk_hold
+	var manual := _sk_hold_t >= SK_TAP
+	var p := _sk_point if manual else _nearest_point()
+	_sk_cancel()
+	if dead or frozen or float(skill_cd[i]) > 0.0 or dash_t > 0.0:
+		return
+	if state == "free" or _recovering():
+		_aim_lock_p = p
+		_aim_lock_t = 0.3
+		_apply_lock()
+		_sk_manual = manual
+		_use_skill(i)
+		_sk_manual = false
+
+
+func _nearest_point() -> Vector3:
+	var best = null
+	var bd := 14.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if e.dead:
+			continue
+		var d: float = e.global_position.distance_to(global_position)
+		if d < bd:
+			bd = d
+			best = e
+	if best != null:
+		return Vector3(best.global_position.x, 0.0, best.global_position.z)
+	var p := global_position + aim * 5.0
+	p.y = 0.0
+	return p
+
+
+func _show_ring(p: Vector3) -> void:
+	if _sk_ring == null or not is_instance_valid(_sk_ring):
+		_sk_ring = MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 1.25
+		tm.outer_radius = 1.45
+		tm.rings = 48
+		tm.ring_segments = 6
+		_sk_ring.mesh = tm
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(1.0, 0.85, 0.45, 0.85)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.no_depth_test = true
+		_sk_ring.material_override = m
+		_sk_ring.scale = Vector3(1.0, 0.15, 1.0)
+		_sk_ring.top_level = true
+		add_child(_sk_ring)
+	_sk_ring.visible = true
+	_sk_ring.global_position = p + Vector3(0, 0.12, 0)
+	aim_point = p
+	var d := p - global_position
+	d.y = 0.0
+	if d.length() > 0.2:
+		aim = d.normalized()
+
+
+func _sk_cancel() -> void:
+	_sk_hold = -1
+	_sk_hold_t = 0.0
+	if _sk_ring != null and is_instance_valid(_sk_ring):
+		_sk_ring.visible = false
+
+
 func _use_skill(i: int) -> void:
 	var sk: Dictionary = kit["skills"][i]
 	if wb.has("sk_big"):
@@ -1205,8 +1320,8 @@ func _use_skill(i: int) -> void:
 		if wb.has("sk_echo") and String(sk["type"]) in ECHO_TYPES:
 			get_tree().create_timer(0.45).timeout.connect(_echo_skill.bind(i))
 	_queued = ""
-	if not _echoing:
-		_soft_aim(0.05)
+	if not _echoing and not _sk_manual:
+		_soft_aim(0.05)   # kontrolcüde elle seçilen nokta otomatik nişanla değişmez
 	pivot.rotation.y = atan2(-aim.x, -aim.z)
 	var thrown := float(st["thrown_dmg"]) if String(sk["type"]) == "wave" else 0.0
 	var sk_mult := (0.5 if _echoing else 1.0) * (1.25 if wb.has("sk_big") else 1.0)

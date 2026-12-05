@@ -2603,12 +2603,8 @@ func _physics_process(delta: float) -> void:
 				if _global_cd <= 0.0:
 					_pick_attack(dist, dir_to)
 		"windup":
-			var track := 0.6 if bool(atk["parry"]) else 0.9
-			if String(atk["shape"]) == "line":
-				track = 0.85
-			if hero_ok and _st < _wl() * track:
-				_aim_dir = _aim_dir.slerp(dir_to, minf(7.0 * delta, 1.0)).normalized()
-				_aim_point = hero.global_position
+			# SALDIRI KİLİDİ (GDD §6.1, CEO kararı): yön ve hedef nokta hazırlık başında kilitlenir;
+			# hazırlık sırasında kahramana dönmez, atılmayla kaçılan saldırı boşa gider
 			_face = _aim_dir
 			_place_tele()
 			var k := _st / _wl()

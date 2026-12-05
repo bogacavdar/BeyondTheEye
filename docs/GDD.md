@@ -80,6 +80,11 @@ Dört rol; her bölgede görünüş ve mekanik o burca göre değişir (ör. Ko�
 - **Karışık gruplar:** Boğa'dan itibaren düşmanların ~%25'i önceki bölgelerin yaratıklarıdır.
 - **Saldırı sırası:** aynı anda en fazla 2 / 3 düşman saldırır (§13.1), diğerleri çevrede bekler.
 
+### 6.1 Saldırı kilidi [CEO KARARI, 2026-12-05: "düşmanlar animasyonlarına başladıktan sonra bizim hareketimize göre animasyonlarını iptal edip değiştirememeli"] [KOD]
+- Normal düşman saldırıya başladığında (hazırlık/uyarı başı) yönü ve hedef noktası **o anda kilitlenir**; hazırlık ve vuruş boyunca kahramana dönmez. (Önceden hazırlığın %60–90'ı boyunca kahramanı takip ediyordu.)
+- Zincir saldırılarda her yeni vuruş kendi başında yeniden nişan alır (yeni animasyon). Toprağa gömülüp kovalama (burrow) uyarı halkası çıkana kadar sürer; halka çıkınca yer kilitlenir.
+- Boss'lar bu kuralın dışında (ayrı dosyalar), değişmedi.
+
 ## 7. Silahlar [KOD] (`game_data.gd` STAR_WEAPONS)
 
 Run öncesi Gözlemevi'ndeki **Silah Sunağı**'ndan seçilir, yıldız tozuyla açılır. Her silahın 3'lü kombosu, ağır saldırısı ve 3 yeteneği (Q/E/R) var.
@@ -177,6 +182,11 @@ Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 gü
   - Uygulama: `hero.gd`'ye `var interact_near := false`. `hub.gd` ve `room.gd` her karede en yakın durak/kapı varsa true yapar (co-op'ta her kahraman için ayrı). `_read_actions` içinde `skill_2`, `interact_near and Input.is_physical_key_pressed(KEY_E)` ise atlanır.
 - **F tuşu [CEO KARARI]:** E kuralı F için de geçerli. Durak/kapı menzilindeyken (`interact_near`) F **yalnızca etkileşim** yapar, ağır saldırı başlatmaz; menzil dışında (dövüşte) F ağır saldırıdır. Uygulama: `_read_actions` içinde `heavy`, `interact_near and Input.is_physical_key_pressed(KEY_F)` ise atlanır. Sağ tık ve orta tık ağır saldırıyı her zaman yapar.
 - Diğer tuş/etiket hataları için kurallar: §21.
+
+### 8.1 Kontrolcüde yetenek hedefleme [CEO KARARI, 2026-12-05: "basıp bırakmak en yakın rakibe atsın, basılı tutmak sağ analog ile istenen yere atılsın"] [KOD]
+- Yetenek tuşları LB / RB / RT. **Kısa bas-bırak** (< 0,18 sn): en yakın düşmana (14 m içinde; yoksa baktığın yöne 5 m).
+- **Basılı tut:** yerde altın halka çıkar (başta en yakın düşmanda). Sağ çubuk yönü + yatırma miktarı halkayı taşır: tam yatırınca 10 m. Çubuk bırakılırsa halka yerinde kalır. **Tuşu bırakınca** yetenek halkaya atılır.
+- Bırakma anında yetenek beklemedeyse ya da kahraman atılıyorsa yetenek atılmaz. Klavye/fare ve dokunmatik değişmedi.
 
 ## 9. Gezegen lütufları ve run içi güçler [KOD]
 
