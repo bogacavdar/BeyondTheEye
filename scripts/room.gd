@@ -130,7 +130,7 @@ const COMBAT_K := [
 	[["brute", "leaper", "leaper", "caster", "shade", "shade"], ["caster", "caster", "brute", "shade", "shade", "leaper"], ["brute", "brute", "leaper", "caster", "shade", "shade"]],
 ]
 const HP_MULT_K := [4.69, 4.90, 5.18, 5.46]   # GDD §13.9 (0.5.4)
-const DMG_MULT_K := [3.41, 3.48, 3.55, 3.59]   # GDD §13.9 (0.5.4)
+const DMG_MULT_K := [3.00, 3.06, 3.12, 3.16]   # GDD §13.9 (0.5.4: 3,41–3,59) ×0,88 [CEO KARARI, 2026-12-05]
 const ELITE_CHANCE_K := [0.70, 0.70, 0.75, 0.75]   # GDD §13.9 (Testçi 7. tur: +0,05)
 const COMBAT_Q := [
 	[["shade", "shade", "caster", "leaper"], ["brute", "shade", "shade", "caster"]],
@@ -139,7 +139,7 @@ const COMBAT_Q := [
 	[["brute", "leaper", "leaper", "caster", "shade", "shade"], ["caster", "caster", "brute", "shade", "shade", "leaper"], ["brute", "brute", "leaper", "caster", "shade", "shade"]],
 ]
 const HP_MULT_Q := [5.22, 5.44, 5.73, 6.02]   # GDD §13.9 (0.5.4)
-const DMG_MULT_Q := [3.80, 3.88, 3.96, 4.00]   # GDD §13.9 (0.5.4)
+const DMG_MULT_Q := [3.34, 3.41, 3.48, 3.52]   # GDD §13.9 (0.5.4: 3,80–4,00) ×0,88 [CEO KARARI, 2026-12-05]
 const ELITE_CHANCE_Q := [0.65, 0.70, 0.70, 0.75]   # GDD §13.9 (0.5.4)
 const COMBAT_P := [
 	[["shade", "shade", "caster", "leaper"], ["brute", "shade", "shade", "caster"]],
@@ -148,7 +148,7 @@ const COMBAT_P := [
 	[["brute", "leaper", "leaper", "caster", "shade", "shade"], ["caster", "caster", "brute", "shade", "shade", "leaper"], ["brute", "brute", "leaper", "caster", "shade", "shade"]],
 ]
 const HP_MULT_P := [5.78, 6.00, 6.30, 6.60]   # GDD §13.9 (0.5.4)
-const DMG_MULT_P := [4.47, 4.56, 4.65, 4.70]   # GDD §13.9 (0.5.4)
+const DMG_MULT_P := [3.93, 4.01, 4.09, 4.14]   # GDD §13.9 (0.5.4: 4,47–4,70) ×0,88 [CEO KARARI, 2026-12-05]
 const ELITE_CHANCE_P := [0.70, 0.70, 0.75, 0.80]   # GDD §13.9 (0.5.4)
 const PI_DUST := 1100
 const PI_FIRST_BONUS := 2000

@@ -308,6 +308,17 @@ func _card(b: Dictionary) -> Button:
 	d.custom_minimum_size = Vector2(290, 0)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(d)
+	if String(b["id"]) == "altar_new":
+		# GDD §9.1 [CEO KARARI, 2026-12-05]: bu koşuda alınmış Yeniay toplamı
+		var nn: int = GameData.run_boons.count("altar_new")
+		if nn > 0:
+			var tot := UI.label(tr("So far: -%d health / +%d%% damage") % [10 * nn, 15 * nn], 18, Color(0.75, 0.82, 1.0), 4)
+			tot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			tot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			tot.custom_minimum_size = Vector2(290, 0)
+			tot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tot.name = "AltarTotal"
+			vb.add_child(tot)
 	btn.add_theme_stylebox_override("focus", _card_box(Color(0, 0, 0, 0), col.lerp(Color.WHITE, 0.5), 5))
 	btn.focus_entered.connect(_hover.bind(btn, true))
 	btn.focus_exited.connect(_hover.bind(btn, false))

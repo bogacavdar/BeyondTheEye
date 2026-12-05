@@ -200,6 +200,7 @@ Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 gü
   - **Dolunay:** canın %40'ı dolar (Doğum Haritası "Eve Dönüş" ile ×1,5). Co-op'ta iki oyuncu da iyileşir.
   - **Hilal:** rastgele bir gezegenin lütuf ekranı açılır; iyileşme yok.
   - **Yeniay:** bu koşu boyunca en yüksek can -10, hasar +%15. Birden fazla kez alınabilir, toplanır (`run_boons` içinde `altar_new` sayılır).
+    - **Toplam satırı [CEO KARARI, 2026-12-05]:** o koşuda daha önce alınmış Yeniay sayısı (adet = `run_boons.count("altar_new")`) 0'dan büyükse, kartın açıklamasının altına ayrı bir satır yazılır: **"Şu ana kadar: -N can / +%M hasar"** (N = 10 × adet, M = 15 × adet; İng. "So far: -N health / +M% damage"). Adet 0 ise satır yok. Kart yüksekliği metne göre uzar (`_fit_cards`).
 - Seçimden sonra kapılar açılır. Odaya girişte otomatik iyileşme yok.
 
 ## 10. Gözlemevi ve kalıcı gelişim [KOD]
@@ -531,6 +532,14 @@ Yengeç'ten itibaren bölge başına artan çarpan: Yengeç ×1,10 · Aslan ×1,
 | Oğlak | 3,41 · 3,48 · 3,55 · 3,59 |
 | Kova | 3,80 · 3,88 · 3,96 · 4,00 |
 | Balık | 4,47 · 4,56 · 4,65 · 4,70 |
+
+- **Oğlak ve sonrası yumuşatma [CEO KARARI, 2026-12-05]:** "Oğlak ve sonrası biraz yumuşat." Oğlak, Kova, Balık (oda 45–59) **normal düşman** hasarı **×0,88** (yaklaşık %12 düşüş). Uygulama yalnızca `DMG_MULT_K/Q/P` üzerinden (ZONE_HIT, HIT_TABLE, seçkin oranı, can değişmez); patlayan seçkin (`VOLATILE_DMG × dmg_mult`) ve düşman kaynaklı ek vuruşlar da aynı çarpanla düşer. **Bosslar değişmez** (`BOSS_DMG` ayrı; boss `dmg_mult`'u `DMG_MULT_*` kullanmaz). Zemin tehlikeleri (`HAZARD_DMG`) değişmez. Vuruşlar yalnızca küçüldüğü için §13.8 %30 tek vuruş kuralı korunur.
+
+| Bölge | Eski (0.5.4) | **Yeni DMG_MULT (oda 1–4)** |
+|---|---|---|
+| Oğlak | 3,41 · 3,48 · 3,55 · 3,59 | **3,00 · 3,06 · 3,12 · 3,16** |
+| Kova | 3,80 · 3,88 · 3,96 · 4,00 | **3,34 · 3,41 · 3,48 · 3,52** |
+| Balık | 4,47 · 4,56 · 4,65 · 4,70 | **3,93 · 4,01 · 4,09 · 4,14** |
 
 **(c) Bölge vuruş değeri.** Yengeç'ten itibaren rol ve saldırı adına göre tablo (`HIT_TABLE`/`NATIVE_HIT`) yerine **tek bölge değeri**: o odadaki her normal düşmanın hasarlı her saldırısı (dmg > 0; `mirror`, `blink` gibi 0 hasarlılar hariç), düşmanın kökeni (yerli ya da karışık) ne olursa olsun, `ZONE_HIT[room_zone]` taban değerini alır. Yeni izin verilen tavan: `B' = 0,30 × can / (M4 × kademe hasarı × güçlendirme)` (seçkin çarpanı artık yok).
 

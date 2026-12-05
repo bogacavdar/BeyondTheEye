@@ -127,6 +127,7 @@ const TR := {
 	"Heal 40% of your max health": "Canının %40'ını doldurur",
 	"Crescent": "Hilal", "Choose a planet blessing. No healing": "Bir gezegen lütfu seç. İyileşme yok",
 	"New Moon": "Yeniay", "For this run: -10 max health, +15% damage": "Bu koşu boyunca: -10 en yüksek can, +%15 hasar",
+	"So far: -%d health / +%d%% damage": "Şu ana kadar: -%d can / +%%%d hasar",
 	"Phase Shift": "Evre Kayması", "Twin Comet": "İkiz Kuyruklu Yıldız", "+1 Dash Charge": "+1 atılma hakkı",
 	"You can dash twice in a row": "Arka arkaya iki kez atılabilirsin",
 	"Shadow Reap": "Gölge Biçişi",
