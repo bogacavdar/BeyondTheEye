@@ -279,6 +279,10 @@ func _pad_focus(delta: float) -> void:
 	_focus_t = 0.2
 	if not _ui_mode():
 		return
+	# kendi kontrolcü imleci olan ekranlar (Doğum Haritası) düğme odağı istemez
+	for n in get_tree().get_nodes_in_group("pad_cursor_ui"):
+		if (n as CanvasItem).is_visible_in_tree():
+			return
 	# düğmeler fare için odaksız yapılmış; kontrolcüde odaklanabilir olsunlar
 	if get_tree().current_scene != null:
 		_enable_focus(get_tree().current_scene)

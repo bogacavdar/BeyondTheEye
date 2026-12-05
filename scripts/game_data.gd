@@ -821,6 +821,9 @@ static func setup_input() -> void:
 	_axis("sprint", JOY_AXIS_TRIGGER_LEFT, 1.0)
 	_pad("sprint", [JOY_BUTTON_LEFT_STICK])
 	_pad("pause", [JOY_BUTTON_START, JOY_BUTTON_BACK])
+	# menüler: seçili düğmeyi A onaylar, B geri/kapat (Godot varsayılanında kontrolcü yoktu)
+	_pad("ui_accept", [JOY_BUTTON_A])
+	_pad("ui_cancel", [JOY_BUTTON_B])
 
 
 ## Co-op kontrolcü dağıtımı. 2 kontrolcü: 1. oyuncu ilkini, 2. oyuncu ikincisini kullanır.

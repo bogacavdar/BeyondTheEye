@@ -119,6 +119,7 @@ const TR := {
 	"Skills are 40% larger and deal 25% more damage": "Yeteneklerin %40 daha büyük ve %25 daha güçlü",
 	"Lunar Cycle": "Ay Döngüsü",
 	"Skills recharge 40% faster": "Yeteneklerin %40 daha hızlı dolar",
+	"A select  ·  B back  ·  LB/RB house  ·  right stick move  ·  LT/RT zoom": "A seç  ·  B geri  ·  LB/RB ev  ·  sağ çubuk kaydır  ·  LT/RT yakınlaştır",
 	"MOON ALTAR": "AY SUNAĞI", "Choose a phase of the Moon": "Ayın bir evresini seç",
 	"Heal 40% of your max health": "Canının %40'ını doldurur",
 	"Crescent": "Hilal", "Choose a planet blessing. No healing": "Bir gezegen lütfu seç. İyileşme yok",

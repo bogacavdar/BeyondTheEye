@@ -29,6 +29,8 @@ var _zoom := 1.0
 var _dragging := false
 var _drag_moved := 0.0
 var _mouse := Vector2.ZERO
+var _pad_cur := Vector2(-1, -1)     # kontrolcü imleci (Doğum Haritası fareyle çizildiği için)
+var _pad_prev := {}
 var _font: Font
 
 var _btn_close: Button
@@ -137,12 +139,57 @@ func _process(delta: float) -> void:
 			_to_wheel()
 		else:
 			closed.emit()
-	if mode == "house":
+	if GameData.input_mode == "pad":
+		_pad_tick(delta)
+	elif mode == "house":
 		if Input.is_action_just_pressed("move_left"):
 			_open_house((house + 11) % 12)
 		elif Input.is_action_just_pressed("move_right"):
 			_open_house((house + 1) % 12)
 	queue_redraw()
+
+
+## KONTROLCÜ: sol çubuk/yön tuşları imleç, A seç, B geri, LB/RB ev değiştir, sağ çubuk kaydır, LT/RT yakınlaştır
+func _pad_tick(delta: float) -> void:
+	var pads := Input.get_connected_joypads()
+	if pads.is_empty():
+		return
+	var dev: int = pads[0]
+	if _pad_cur.x < 0.0:
+		_pad_cur = size * 0.5
+	add_to_group("pad_cursor_ui")
+	if get_viewport().gui_get_focus_owner() != null:
+		get_viewport().gui_release_focus()   # A tuşu "KAPAT" düğmesine basmasın
+	var v := Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
+	if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_LEFT): v.x = -1.0
+	if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_RIGHT): v.x = 1.0
+	if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_UP): v.y = -1.0
+	if Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_DOWN): v.y = 1.0
+	if v.length() > 0.2:
+		_pad_cur = (_pad_cur + v.limit_length(1.0) * 950.0 * delta).clamp(Vector2.ZERO, size)
+	_mouse = _pad_cur
+	if mode == "wheel":
+		_hover_house = _pick_house(_pad_cur)
+	else:
+		_hover_star = _pick_star(_pad_cur)
+		var r := Vector2(Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y))
+		if r.length() > 0.2:
+			_pan -= r.limit_length(1.0) * 700.0 * delta / _zoom
+		var z := Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT) - Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT)
+		if absf(z) > 0.2:
+			_zoom = clampf(_zoom * (1.0 + z * 1.5 * delta), 0.3, 2.2)
+	var now := {}
+	for b in [JOY_BUTTON_A, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		now[b] = Input.is_joy_button_pressed(dev, b)
+	var jp := func(b: int) -> bool: return bool(now[b]) and not bool(_pad_prev.get(b, false))
+	if jp.call(JOY_BUTTON_A):
+		_click(_pad_cur)
+	if mode == "house":
+		if jp.call(JOY_BUTTON_LEFT_SHOULDER):
+			_open_house((house + 11) % 12)
+		elif jp.call(JOY_BUTTON_RIGHT_SHOULDER):
+			_open_house((house + 1) % 12)
+	_pad_prev = now
 
 
 # ---------------------------------------------------------------- giriş
@@ -328,6 +375,13 @@ func _draw() -> void:
 		_draw_wheel()
 	else:
 		_draw_house()
+	if GameData.input_mode == "pad" and _pad_cur.x >= 0.0:
+		# kontrolcü imleci: altın halka + nokta
+		draw_arc(_pad_cur, 16.0, 0.0, TAU, 32, Color(1.0, 0.85, 0.45, 0.95), 2.5, true)
+		draw_circle(_pad_cur, 3.5, Color(1.0, 0.95, 0.8))
+		var hint := tr("A select  ·  B back  ·  LB/RB house  ·  right stick move  ·  LT/RT zoom")
+		var f := get_theme_default_font()
+		draw_string(f, Vector2(size.x * 0.5 - f.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x * 0.5, size.y - 18.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.92, 0.75, 0.8))
 
 
 func _draw_wheel() -> void:

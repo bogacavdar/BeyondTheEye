@@ -308,6 +308,9 @@ func _card(b: Dictionary) -> Button:
 	d.custom_minimum_size = Vector2(290, 0)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(d)
+	btn.add_theme_stylebox_override("focus", _card_box(Color(0, 0, 0, 0), col.lerp(Color.WHITE, 0.5), 5))
+	btn.focus_entered.connect(_hover.bind(btn, true))
+	btn.focus_exited.connect(_hover.bind(btn, false))
 	btn.mouse_entered.connect(_hover.bind(btn, true))
 	btn.mouse_exited.connect(_hover.bind(btn, false))
 	btn.pressed.connect(_choose.bind(String(b["id"]), btn))
