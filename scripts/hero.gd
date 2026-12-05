@@ -932,12 +932,12 @@ func _do_hit() -> void:
 	if GameData.hero_el != "":
 		var fwd: Vector3 = -pivot.global_transform.basis.z
 		load("res://scripts/juice.gd").element_burst(get_parent(), global_position + Vector3(0, 1.0, 0) + fwd * rng * 0.7, fwd, GameData.hero_el, 6 + 3 * mini(GameData.hero_el_n, 3) + (6 if heavy else 0))
-	# geri itme: bitirici ve ağır ailesi düşmanı belirgin uzağa savurur
-	var kbm := 1.2
+	# geri itme (GDD §7.3): bitirici ve ağır ailesi biraz daha çok iter; mesafe tavanı enemy.gd KNOCK_MAX
+	var kbm := 1.0
 	if heavy:
-		kbm = 1.9
+		kbm = 1.2
 	elif finisher:
-		kbm = 1.7
+		kbm = 1.15
 	var hits := 0
 	var any_crit := false
 	for e in get_tree().get_nodes_in_group("enemies"):

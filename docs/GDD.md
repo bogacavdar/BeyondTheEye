@@ -142,6 +142,11 @@ Taban hasarlar (taban kahraman, lütufsuz; yakın dövüş silahlarında %15 gü
   - Silah lütufları (`ds_double`: Tırpan Evre Kayması, Mızrak Sapan, Zincir Kırbaç, Yay Kentaur Dörtnalı): +1 hak.
 - HUD: hak sayısı 1'den fazlaysa ATILMA simgesinin altında dolu/boş noktalar.
 
+### 7.3 Geri itme [CEO KARARI, 2026-12-05: "geri itme olmalı ama haritanın sonuna kadar atmamalı"] [KOD]
+- Oyuncu vuruşunun itme hızı = kit `kb` × çarpan × 1,25. Çarpan: normal 1,0 · kombo bitirici 1,15 · ağır ailesi 1,2 (önceden 1,7 / 1,9 idi; Gürz 3. vuruşu düşmanı ~15 m savuruyordu).
+- Tavan: itme hızı en çok 13 m/sn (`enemy.gd` `KNOCK_MAX`); 30 m/sn² ile söndüğü için en uzak itme ≈ 2,8 m. Normal kombo vuruşları ≈ 0,5–1,3 m.
+- Kolos (brute) yalnız ağır vuruşla ve %40 itilir (değişmedi).
+
 ## 8. Kontroller [CEO KARARI]
 
 | Eylem | Klavye + fare | Kontrolcü (Xbox düzeni) | Dokunmatik (telefon) |

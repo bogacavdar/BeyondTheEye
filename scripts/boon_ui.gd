@@ -120,6 +120,7 @@ func open(planet: String) -> void:
 		ct.tween_property(card, "modulate:a", 1.0, 0.35).set_delay(0.35 + 0.12 * float(i))
 		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		i += 1
+	_fit_cards.call_deferred()
 	visible = true
 	_choosing = true
 	modulate.a = 0.0
@@ -165,6 +166,7 @@ func open_weapon(weapon: String) -> void:
 		ct.tween_property(card, "modulate:a", 1.0, 0.35).set_delay(0.35 + 0.12 * float(i))
 		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		i += 1
+	_fit_cards.call_deferred()
 	visible = true
 	_choosing = true
 	modulate.a = 0.0
@@ -258,6 +260,37 @@ func _card(b: Dictionary) -> Button:
 	btn.mouse_exited.connect(_hover.bind(btn, false))
 	btn.pressed.connect(_choose.bind(String(b["id"]), btn))
 	return btn
+
+
+## Kart metni kartın altına taşmasın: en uzun içeriğe göre bütün kartlar aynı boyda uzar
+func _fit_cards() -> void:
+	var need := 280.0
+	for cn in _row.get_children():
+		var card := cn as Control
+		if card == null or card.is_queued_for_deletion() or card.get_child_count() == 0:
+			continue
+		var vb: VBoxContainer = card.get_child(0)
+		var h := 40.0
+		var n := 0
+		for c in vb.get_children():
+			var ch: Control = c
+			if ch is Label and (ch as Label).autowrap_mode != TextServer.AUTOWRAP_OFF:
+				var lb := ch as Label
+				var w: float = card.custom_minimum_size.x - 48.0
+				var f: Font = lb.get_theme_font("font")
+				var fs: int = lb.get_theme_font_size("font_size")
+				var sz: Vector2 = f.get_multiline_string_size(tr(lb.text), HORIZONTAL_ALIGNMENT_CENTER, w, fs)
+				h += sz.y + 4.0
+			else:
+				h += ch.get_combined_minimum_size().y
+			n += 1
+		h += float(maxi(n - 1, 0)) * float(vb.get_theme_constant("separation"))
+		need = maxf(need, ceilf(h))
+	for cn in _row.get_children():
+		var card := cn as Control
+		if card != null and not card.is_queued_for_deletion():
+			card.custom_minimum_size.y = need
+			card.pivot_offset = Vector2(card.custom_minimum_size.x * 0.5, need * 0.5)
 
 
 func _card_box(bg: Color, border: Color, w: int) -> StyleBoxFlat:

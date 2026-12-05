@@ -42,6 +42,7 @@ var state := "spawn"
 var _st := 0.0
 var _face := Vector3.FORWARD
 var _knock := Vector3.ZERO
+const KNOCK_MAX := 13.0
 var _move := Vector3.ZERO
 var _flash := 0.0
 var _t := 0.0
@@ -3835,6 +3836,9 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 	# ağır vuruşlar hafif düşmanların hazırlığını keser; kolos ve atlayan havadayken sendelemez
 	var airborne := state == "act" and String(atk.get("name", "")) == "pounce"
 	_knock *= 1.25
+	# GERİ İTME TAVANI (GDD §7.3): hiçbir vuruş düşmanı ~2,8 m'den uzağa savuramaz (hız 13 m/sn, 30 m/sn² ile söner)
+	if _knock.length() > KNOCK_MAX:
+		_knock = _knock.normalized() * KNOCK_MAX
 	# itmesiz vuruşlar (yay okları) düşmanı sendeletmez
 	if kb <= 0.0:
 		return
