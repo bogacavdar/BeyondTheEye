@@ -51,6 +51,7 @@ jobs:
           path: build/web
 
   windows:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, '[pages-only]')
     # Windows .exe ve Android .apk aynı işte derlenir; ikisi de "son-surum" sayfasına yüklenir
     runs-on: ubuntu-latest
     permissions:
@@ -143,6 +144,7 @@ jobs:
       # itch.io: itch uygulamasıyla kurulan oyunlara Windows "bilinmeyen yayıncı" uyarısı çıkmaz.
       # BUTLER_API_KEY gizli anahtarı eklenmemişse bu adım atlanır.
       - name: itch.io'ya yükle
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, '[pages-only]')
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
         run: |

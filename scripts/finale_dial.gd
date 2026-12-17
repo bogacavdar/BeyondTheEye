@@ -1,0 +1,104 @@
+extends Control
+const UI = preload("res://scripts/ui_style.gd")
+const GOLD = Color("f2ce82")
+const IVORY = Color("fff1c6")
+const INK = Color("080d27")
+var room
+var elapsed := 0.0
+var count := 0
+var last_title := ""
+var reveal := 0.0
+var heading: Label
+var detail: Label
+
+func _ready() -> void:
+    mouse_filter = Control.MOUSE_FILTER_IGNORE
+    set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    heading = UI.label("",52,GOLD,3)
+    detail = UI.label("",29,IVORY,2)
+    for label in [heading,detail]:
+        label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+        label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+        label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+        add_child(label)
+    resized.connect(_layout)
+    _layout()
+    modulate.a = 0.0
+
+func _layout() -> void:
+    var x := size.x * 0.71
+    var y := size.y * 0.55
+    var width := size.x * 0.51
+    heading.position = Vector2(x-width/2,y-152)
+    heading.size = Vector2(width,134)
+    detail.position = Vector2(x-width*0.43,y+20)
+    detail.size = Vector2(width*0.86,100)
+
+func _process(delta: float) -> void:
+    if not room.doors.is_empty() or room.ended:
+        room.hud._banner_t = 0.0
+        room.hud.show()
+        hide()
+        queue_free()
+        return
+    elapsed += delta
+    modulate.a = minf(1.0,elapsed*3.5)
+    if last_title != room.hud._banner_a:
+        last_title = room.hud._banner_a
+        heading.text = tr(last_title)
+        detail.text = room.hud._banner_b
+        reveal = 0.0
+    reveal = minf(1.0,reveal+delta*3.5)
+    heading.modulate.a = reveal
+    detail.modulate.a = reveal
+    while count < 12 and elapsed >= count*0.25:
+        Sfx.play("coin",-10.0,0.0,0,0.6+0.08*count)
+        count += 1
+    queue_redraw()
+
+func _star(p: Vector2, r: float, color: Color) -> void:
+    var points := PackedVector2Array()
+    for k in 8:
+        points.append(p+Vector2.from_angle(k*PI/4.0)*r*(1.0 if k%2==0 else 0.27))
+    draw_colored_polygon(points,color)
+
+func _draw() -> void:
+    draw_rect(Rect2(Vector2.ZERO,size),Color(0.017,0.026,0.096,0.86))
+    var c := size*Vector2(0.247,0.53)
+    var r := minf(size.y*0.34,size.x*0.193)
+    var center := size*Vector2(0.71,0.55)
+    for j in 105:
+        var p := Vector2(fmod(j*773.31,size.x),fmod(j*j*39.33,size.y))
+        draw_circle(p,1.0+j%3*0.45,Color(IVORY,0.28+0.2*sin(elapsed*2+j)),true,-1,true)
+    draw_circle(c,r,Color(INK,0.94),true,-1,true)
+    for f in [1.0,0.978,0.69,0.665,0.38]:
+        draw_arc(c,r*f,0,TAU,240,Color(GOLD,0.65 if f==1.0 else 0.37),2,true)
+    for j in 120:
+        var d := Vector2.from_angle(j*TAU/120)
+        draw_line(c+d*r*0.977,c+d*r*(0.942 if j%5==0 else 0.964),Color(GOLD,0.62),1.6,true)
+    var font := UI.symbol_font()
+    var fs := int(r*0.178)
+    for j in 12:
+        var a := -PI/2+j*TAU/12
+        var d := Vector2.from_angle(a)
+        var edge := Vector2.from_angle(a-PI/12)
+        var k := clampf((elapsed-j*0.25)/0.32,0.0,1.0)
+        var p := c+d*r*0.822
+        draw_line(c+edge*r*0.69,c+edge*r*0.978,Color(GOLD,0.52),1.8,true)
+        draw_arc(c,r*0.69,a-PI/12,a+PI/12,24,Color(GOLD,k),3.0,true)
+        _star(c+d*r*0.61,5.0+4*k,Color(IVORY,0.24+0.76*k))
+        var glyph := String.chr(0x2648+j)+"\uFE0E"
+        var w := font.get_string_size(glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+        var baseline := (font.get_ascent(fs)-font.get_descent(fs))*0.5
+        draw_string(font,p+Vector2(-w/2,baseline),glyph,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,Color(IVORY,0.18+k*0.82))
+    var progress := clampf(elapsed/3.1,0.0,1.0)
+    draw_arc(c,r*0.38,-PI/2,-PI/2+TAU*progress,160,GOLD,2.5,true)
+    for j in 12:
+        var a := j*TAU/12+elapsed*0.08
+        draw_line(c+Vector2.from_angle(a)*r*0.22,c+Vector2.from_angle(a)*r*0.32,Color(GOLD,0.54),1.7,true)
+    _star(c,r*(0.15+0.025*sin(elapsed*2)),IVORY)
+    for side in [-1,1]:
+        draw_line(center+Vector2(side*24,0),center+Vector2(side*size.x*0.155,0),Color(GOLD,0.75),2,true)
+    _star(center,12,GOLD)
