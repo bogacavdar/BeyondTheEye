@@ -396,9 +396,7 @@ func revive(frac: float) -> void:
 	state = "free"
 	hp = max_hp * frac
 	_invuln = 2.0
-	var t := create_tween()
-	t.tween_property(pivot, "rotation:x", 0.0, 0.4)
-	t.parallel().tween_property(pivot, "position:y", 0.0, 0.4)
+	_rise()
 	Fx.flash_light(global_position + Vector3(0, 1.2, 0), Color(1.0, 0.9, 0.6), 8.0, 8.0, 0.5)
 	Sfx.play("coin", -4.0, 0.0, 0, 0.6)
 
@@ -432,9 +430,7 @@ func net_apply(p: Array) -> void:
 	elif not d and dead:
 		dead = false
 		state = "free"
-		var t := create_tween()
-		t.tween_property(pivot, "rotation:x", 0.0, 0.4)
-		t.parallel().tween_property(pivot, "position:y", 0.0, 0.4)
+		_rise()
 
 
 func _remote_tick(delta: float) -> void:
@@ -442,6 +438,7 @@ func _remote_tick(delta: float) -> void:
 		global_position = global_position.lerp(_net_pos, minf(14.0 * delta, 1.0))
 	if not dead:
 		_animate(delta, _net_speed)
+		_pose_weapon(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -575,10 +572,8 @@ func _physics_process(delta: float) -> void:
 		_face(move if move.length() > 0.1 else hv, delta, 24.0)
 	elif state != "free":
 		_face(aim, delta)
-	_animate(delta, minf(spd, SPEED) if state == "free" else spd * 0.4)
+	_animate(delta, spd if state == "free" and dash_t <= 0.0 else 0.0)
 	pivot.position.y += _leap_h
-	if sprinting:
-		body.rotation.x = lerpf(body.rotation.x, -0.3, 10.0 * delta)
 	_pose_weapon(delta)
 	if camera != null:
 		camera.look_ahead = camera.look_ahead.lerp(aim * 1.2, 4.0 * delta)
@@ -1546,46 +1541,143 @@ func _idle_pose(w: float) -> void:
 	sword.rotation.x = lerpf(sword.rotation.x, -PI * 0.5 + 1.15, w)
 
 
+var _deflect := 0.0
+var _fall_tween: Tween
+var _rise_time := 0.0
+var _saved_pose: Dictionary = {}
+
+
+func _remember_pose() -> void:
+	_saved_pose.clear()
+	for joint in [motion,blade_pivot,sword] + _drivers:
+		_saved_pose[joint] = joint.transform
+
+
+func _mix_pose(weight: float) -> void:
+	for joint in _saved_pose:
+		if is_instance_valid(joint):
+			var start: Transform3D = _saved_pose[joint]
+			joint.transform = start.interpolate_with(joint.transform,weight)
+
+
+func _stance(drop: float, reach: float, shift: float) -> void:
+	motion.position = Vector3(0,-drop,-shift)
+	_plant(true,reach-shift,0,0,0.145)
+	_plant(false,-reach-shift,0,0,0.145)
+
+
+func _strike_pose() -> void:
+	var time := _atk_t/_speed_k()
+	var wind := maxf(0.001,float(_atk.wind))
+	var active := maxf(0.001,float(_atk.act))
+	var push := smoothstep(0.0,wind,time)
+	var sweep := smoothstep(wind,wind+active,time)
+	var release := smoothstep(wind+active,wind+active+maxf(0.001,float(_atk.rec)),time)
+	var weight := push*(1.0-release)
+	var force := 1.0 if _heavyish() else 0.55
+	var angle := lerpf(float(_atk.a0),float(_atk.a1),sweep)
+	var turn := angle-float(_atk.a0) if absf(float(_atk.a1)-float(_atk.a0))>=6.2 else 0.0
+	var twist := clampf((angle-turn)*0.36,-0.57,0.57)
+	var drive := smoothstep(wind*0.65,wind+active*0.55,time)
+	_stance(0.018+weight*(0.082+force*0.062),0.084+weight*0.215,weight*lerpf(-0.07,0.115,drive))
+	motion.rotation.y = turn
+	body.rotation.x = lerpf(body.rotation.x,0.08-drive*(0.24+0.11*force),weight)
+	chest.rotation.y = lerpf(chest.rotation.y,twist,weight)
+	head.rotation.y = -chest.rotation.y*0.8
+	head.rotation.x = -body.rotation.x*0.75
+	cape.rotation.y -= twist*weight
+	hem.rotation.z += weight*force*0.37*sin(sweep*PI)
+	var pitch := -1.57+(1.0-drive)*force*0.86
+	var arm := Vector3(0.52+drive*1.03,twist,0.32)
+	var elbow := lerpf(1.05,0.12,drive)
+	var off := Vector3(0.61-drive*0.98,-0.3,-0.38)
+	var bend := 0.78
+	if bool(kit.get("ranged",false)):
+		pitch = 0.0
+		angle = 0.0
+		arm = Vector3(1.58,-0.14,0.12)
+		elbow = 0.04
+		off = Vector3(1.41-1.62*push*(1.0-sweep),-0.58,-0.29)
+		bend = 0.24+1.93*push*(1.0-sweep)
+	elif weapon_id=="COMET SPEAR" and absf(float(_atk.a1)-float(_atk.a0))<1.5:
+		pitch = -1.57
+		arm = Vector3(-0.52+drive*2.12,0,0.12)
+		elbow = 1.67-drive*1.61
+	blade_pivot.rotation.y = lerp_angle(-0.5,angle,weight)
+	sword.rotation.x = lerpf(-0.42,pitch,weight)
+	sh_r.rotation = sh_r.rotation.lerp(arm,weight)
+	el_r.rotation.x = lerpf(el_r.rotation.x,elbow,weight)
+	sh_l.rotation = sh_l.rotation.lerp(off,weight)
+	el_l.rotation.x = lerpf(el_l.rotation.x,bend,weight)
+
+
 func _pose_weapon(delta: float) -> void:
-	match state:
-		"attack" when bool(kit.get("ranged", false)):
-			# yay: dik tutulur, kol öne uzanır, öbür el kirişi çeker
-			blade_pivot.rotation.y = lerp_angle(blade_pivot.rotation.y, 0.0, 30.0 * delta)
-			sword.rotation.x = lerpf(sword.rotation.x, 0.0, 30.0 * delta)
-			sh_r.rotation.x = 1.5
-			el_r.rotation.x = 0.05
-			sh_l.rotation.x = 1.3
-			el_l.rotation.x = 1.2
-		"attack":
-			var k := _speed_k()
-			var wind := float(_atk["wind"]) * k
-			var act := float(_atk["act"]) * k
-			var a0 := float(_atk["a0"])
-			var a1 := float(_atk["a1"])
-			if _atk_t < wind:
-				blade_pivot.rotation.y = lerpf(blade_pivot.rotation.y, a0, 25.0 * delta)
-			else:
-				var f := clampf((_atk_t - wind) / act, 0.0, 1.0)
-				f = 1.0 - pow(1.0 - f, 3.0)
-				blade_pivot.rotation.y = lerpf(a0, a1, f)
-			sword.rotation.x = lerpf(sword.rotation.x, -PI * 0.5, 30.0 * delta)
-			sh_r.rotation.x = 1.35
-			sh_r.rotation.y = blade_pivot.rotation.y * 0.5
-			el_r.rotation.x = 0.15
-			chest.rotation.y = clampf(blade_pivot.rotation.y * 0.35, -0.6, 0.6)
-		"cast":
-			blade_pivot.rotation.y = lerp_angle(blade_pivot.rotation.y, 0.0, 25.0 * delta)
-			sword.rotation.x = lerpf(sword.rotation.x, 0.2, 25.0 * delta)
-			sh_r.rotation.x = 2.5
-			el_r.rotation.x = 0.2
-		"parry":
-			blade_pivot.rotation.y = lerp_angle(blade_pivot.rotation.y, 0.35, 30.0 * delta)
-			sword.rotation.x = lerpf(sword.rotation.x, -0.25, 30.0 * delta)
-			sh_r.rotation.x = 1.1
-			el_r.rotation.x = 0.9
-		_:
-			_idle_pose(minf(10.0 * delta, 1.0))
-			sh_r.rotation.y = 0.0
+	_idle_pose(1.0)
+	_deflect = maxf(0,_deflect-delta*6.0)
+	if state=="attack":
+		_strike_pose()
+	elif state=="cast":
+		var w := smoothstep(0,0.12,_cast_t)
+		sh_r.rotation.x = lerpf(sh_r.rotation.x,2.55,w)
+		sh_l.rotation.z -= w*0.93
+		head.rotation.x += w*0.33
+		sword.rotation.x += w*0.62
+	elif _dash_blend>0.0:
+		var w := _dash_blend
+		motion.rotation.y = lerp_angle(0.0,atan2(-dash_dir.x,-dash_dir.z)-pivot.rotation.y,w)
+		motion.position.y -= 0.23*w
+		_plant(true,0.09+w*0.39,0.09*w,0.12*w,0.08)
+		_plant(false,-0.09-0.47*w,0.04*w,-0.8*w,0.08)
+		body.rotation.x -= 0.81*w
+		head.rotation.x += 0.56*w
+		sh_r.rotation.x -= w*0.76
+		sh_l.rotation.x += w*1.18
+		blade_pivot.rotation.y = motion.rotation.y-0.5-2.12*w
+		sword.rotation.x -= w*0.91
+	elif state=="parry" or _deflect>0:
+		var w := smoothstep(-PARRY_RECOVER,0.0,_parry_t) if state=="parry" else smoothstep(0,0.85,_deflect)
+		_stance(0.018+w*0.155,0.084+w*0.175,-0.055*w)
+		body.rotation.x += w*(-0.16+0.32*_deflect)
+		sh_r.rotation = sh_r.rotation.lerp(Vector3(0.84,0.48,0.19),w)
+		el_r.rotation.x += 0.64*w
+		sh_l.rotation.x += w*0.82
+		el_l.rotation.x += w*1.21
+		blade_pivot.rotation.y += 1.78*w
+		sword.rotation.x -= 0.34*w
+	if _rise_time>0.0:
+		_rise_time = maxf(0,_rise_time-delta)
+		_mix_pose(1.0-smoothstep(0,0.4,_rise_time))
+
+
+func _fall_pose(t: float) -> void:
+	var drop := smoothstep(0.19,0.96,t)
+	var bend := sin(PI*t)
+	motion.rotation = Vector3(PI*0.5*drop,0,0)
+	motion.position = Vector3(0,0.235*drop-0.21*bend*(1.0-drop),0)
+	body.rotation = Vector3(-0.28*bend,0,0)
+	chest.rotation = Vector3.ZERO
+	head.rotation = Vector3(-0.38*bend,0.31*drop,0)
+	hip_l.rotation = Vector3(1.1*bend,0,-0.22)
+	hip_r.rotation = Vector3(0.68*bend,0,0.16)
+	knee_l.rotation = Vector3(-1.42*bend,0,0)
+	knee_r.rotation = Vector3(-0.86*bend,0,0)
+	ankle_l.rotation = Vector3(0.32*bend,0,0)
+	ankle_r.rotation = Vector3(0.18*bend,0,0)
+	sh_l.rotation = Vector3(0.42*bend,0,-0.87)
+	sh_r.rotation = Vector3(0.6*bend,0,0.53)
+	el_l.rotation = Vector3(0.14,0,0)
+	el_r.rotation = Vector3(0.04,0,0)
+	cape.rotation = Vector3(-0.09*(1.0-drop),0,0)
+	hem.rotation = Vector3.ZERO
+	blade_pivot.rotation.y = -1.75
+	sword.rotation.x = -1.57
+	_mix_pose(smoothstep(0,0.3,t))
+
+
+func _rise() -> void:
+	if _fall_tween: _fall_tween.kill()
+	_remember_pose()
+	_rise_time = 0.4
 
 
 # ---------------------------------------------------------------- hasar alma
@@ -1658,6 +1750,7 @@ func _on_parry(from_dir: Vector3) -> void:
 	J.zoom_punch(4.0, 0.3)
 	load("res://scripts/achievements.gd").bump("parries")
 	_parry_t = 0.0
+	_deflect = 1.0
 	_parry_cd = 0.0
 	_invuln = 0.35
 	state = "free"
@@ -1688,9 +1781,10 @@ func _die() -> void:
 	trail.emitting = false
 	Fx.shake(0.8)
 	Sfx.play("boom", -10.0, 0.0, 0, 1.6)
-	var t := create_tween()
-	t.tween_property(pivot, "rotation:x", PI * 0.5, 0.6).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(pivot, "position:y", 0.25, 0.6)
+	_rise_time = 0.0
+	_remember_pose()
+	_fall_tween = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_fall_tween.tween_method(_fall_pose,0.0,1.0,0.6)
 	died.emit()
 
 

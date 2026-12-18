@@ -33,27 +33,23 @@ func apply_slow(mult: float, dur: float) -> void:
 func _ready() -> void:
     super._ready()
     var second := pid == 1
-    m_navy.emission_enabled = true
-    m_navy.emission = Color("884d9c") if second else Color("305493")
-    m_navy2.emission_enabled = true
-    m_navy2.emission = Color("326778") if second else Color("253e79")
-    if m_navy.next_pass == null:
-        return # Respect the outline setting.
+    if second:
+        m_navy.emission = Color("884d9c")
+        m_navy2.emission = Color("326778")
+        m_navy.emission_energy_multiplier = 0.85
+        m_navy2.emission_energy_multiplier = 0.85
+    if GameData.is_mobile() or not GameData.gfx_outline():
+        return
     var edge := ShaderMaterial.new()
-    edge.shader = Shader.new()
-    edge.shader.code = """
-shader_type spatial;
-render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
-uniform vec3 tint : source_color;
-void vertex() {
-    // Flat cape panels need joined corners, unlike the rounded hood.
-    vec3 along = abs(NORMAL.z) > 0.999 && abs(VERTEX.z) < 0.015
-        ? vec3(sign(VERTEX.xy), NORMAL.z * 0.2) : NORMAL;
-    VERTEX += along * 0.036;
-}
-void fragment() { ALBEDO = tint; }
-"""
-    edge.set_shader_parameter("tint", Color("ffbfff") if second else Color("8ee6ff"))
+    edge.shader = preload("res://shaders/outline.gdshader")
+    edge.set_shader_parameter("line_col", Color("ffbfff") if second else Color("8ee6ff"))
+    edge.set_shader_parameter("width", 1.3)
     edge.render_priority = -1
     m_navy.next_pass = edge
     m_navy2.next_pass = edge
+
+# Bind the grip visually, keeping the original weapon angle and attack logic.
+func _process(delta: float) -> void:
+    super._process(delta)
+    if is_instance_valid(sword):
+        sword.global_position = el_r.to_global(Vector3(0.0,-0.317,-0.02))

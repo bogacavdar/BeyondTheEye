@@ -1,10 +1,11 @@
 extends CharacterBody3D
-## YOLCU (ana karakter için yer tutucu)
-## İnsan oranlarında (~1.8 m, 7.5 baş boyu) eklemli bir figür: kalça, diz, omuz ve dirsek eklemleri var,
-## yürürken bacaklar ve kollar karşılıklı sallanır, pelerin arkada dalgalanır.
-## Görünüş: lacivert tunik, koyu pantolon ve çizme, altın işlemeli kemer ve omuzluklar,
-## kukuleteli lacivert pelerin; kukuletenin gölgesinde yüz, iki altın göz.
-## WASD yürür, Boşluk atılır. frozen=true iken (menü açıkken) hareket etmez.
+## Yolcu • rigged model authored in Blender. Local axes face -Z.
+const TRAVELLER = preload("res://assets/models3d/yolcu.glb")
+var rig: Skeleton3D
+var _drivers: Array[Node3D] = []
+var _pre: Array[Basis] = []
+var _post: Array[Basis] = []
+var _breath: int
 
 const SPEED := 6.0
 const ACCEL := 120.0      # hızlanma (eskiden 50: yön değiştirince ağır kalıyordu)
@@ -39,10 +40,6 @@ var trail: CPUParticles3D
 
 var m_navy: StandardMaterial3D
 var m_navy2: StandardMaterial3D
-var m_dark: StandardMaterial3D
-var m_leather: StandardMaterial3D
-var m_gold: StandardMaterial3D
-var m_skin: StandardMaterial3D
 var m_eye: StandardMaterial3D
 
 
@@ -89,21 +86,8 @@ func _ready() -> void:
 	add_child(trail)
 
 
-func _mat(c: Color, rough: float, metal := 0.0) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = c
-	m.roughness = rough
-	m.metallic = metal
-	return load("res://scripts/toon.gd").style(m)
-
-
 func _materials() -> void:
-	m_navy = _mat(Color(0.08, 0.12, 0.32), 0.7)
-	m_navy2 = _mat(Color(0.05, 0.08, 0.22), 0.8)
-	m_dark = _mat(Color(0.06, 0.06, 0.09), 0.8)
-	m_leather = _mat(Color(0.16, 0.1, 0.07), 0.6)
-	m_gold = _mat(Color(0.95, 0.8, 0.42), 0.25, 1.0)
-	m_skin = _mat(Color(0.78, 0.6, 0.48), 0.65)
+	# Existing dash particles keep their own gold tint.
 	m_eye = StandardMaterial3D.new()
 	m_eye.albedo_color = Color(0, 0, 0)
 	m_eye.emission_enabled = true
@@ -120,145 +104,62 @@ func _joint(parent: Node3D, pos: Vector3) -> Node3D:
 	return n
 
 
-func _part(parent: Node3D, mesh: Mesh, pos: Vector3, m: Material, scale_v := Vector3.ONE) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	mi.mesh = mesh
-	mi.material_override = m
-	mi.position = pos
-	mi.scale = scale_v
-	parent.add_child(mi)
-	return mi
-
-
-func _capsule(r: float, h: float) -> CapsuleMesh:
-	var c := CapsuleMesh.new()
-	c.radius = r
-	c.height = maxf(h, r * 2.0)
-	c.radial_segments = 16
-	c.rings = 6
-	return c
-
-
-func _cyl(r_bot: float, r_top: float, h: float) -> CylinderMesh:
-	var c := CylinderMesh.new()
-	c.bottom_radius = r_bot
-	c.top_radius = r_top
-	c.height = h
-	c.radial_segments = 18
-	return c
-
-
-func _ball(r: float) -> SphereMesh:
-	var s := SphereMesh.new()
-	s.radius = r
-	s.height = r * 2.0
-	s.radial_segments = 20
-	s.rings = 10
-	return s
-
-
-func _box(sx: float, sy: float, sz: float) -> BoxMesh:
-	var b := BoxMesh.new()
-	b.size = Vector3(sx, sy, sz)
-	return b
-
-
-# ---------------------------------------------------------------- beden
-# Karakter -Z yönüne bakar. Yükseklikler metre cinsinden: kalça 0.92, omuz 1.46, baş tepesi ~1.8.
-
 func _build_body() -> void:
-	# --- bacaklar (kalça eklemi -> uyluk -> diz eklemi -> baldır -> çizme)
-	hip_l = _joint(pivot, Vector3(-0.1, 0.92, 0))
-	hip_r = _joint(pivot, Vector3(0.1, 0.92, 0))
-	knee_l = _leg(hip_l)
-	knee_r = _leg(hip_r)
+	var visual := TRAVELLER.instantiate() as Node3D
+	motion = _joint(pivot,Vector3.ZERO)
+	motion.add_child(visual)
+	rig = visual.find_child("Skeleton3D",true,false) as Skeleton3D
+	var mesh := rig.get_node("Starweaver") as MeshInstance3D
+	for i in mesh.mesh.get_surface_count():
+		var source := mesh.mesh.surface_get_material(i) as StandardMaterial3D
+		if source.resource_name in ["Indigo","Night"]:
+			var cloth := source.duplicate() as StandardMaterial3D
+			mesh.set_surface_override_material(i,cloth)
+			if source.resource_name=="Indigo": m_navy=cloth
+			else: m_navy2=cloth
 
-	# --- gövde (kalçanın üstü)
-	body = _joint(pivot, Vector3(0, 0.92, 0))
-	# pelvis
-	_part(body, _ball(0.17), Vector3(0, 0.02, 0), m_dark, Vector3(1.05, 0.7, 0.8))
-	# tunik eteği (kemerden uyluk ortasına)
-	_part(body, _cyl(0.24, 0.17, 0.36), Vector3(0, -0.1, 0), m_navy, Vector3(1.0, 1.0, 0.82))
-	_part(body, _cyl(0.245, 0.245, 0.03), Vector3(0, -0.27, 0), m_gold, Vector3(1.0, 1.0, 0.82))
-	# bel ve göğüs
-	chest = _joint(body, Vector3(0, 0.12, 0))
-	_part(chest, _cyl(0.15, 0.17, 0.22), Vector3(0, 0.08, 0), m_navy, Vector3(1.0, 1.0, 0.75))
-	_part(chest, _ball(0.2), Vector3(0, 0.3, 0), m_navy, Vector3(1.05, 0.95, 0.68))
-	# göğüste altın yıldız işlemesi
-	var star := _part(chest, _cyl(0.045, 0.045, 0.02), Vector3(0, 0.3, -0.135), m_gold)
-	star.rotation.x = PI * 0.5
-	# kemer ve tokası
-	_part(chest, _cyl(0.165, 0.165, 0.05), Vector3(0, -0.02, 0), m_leather, Vector3(1.0, 1.0, 0.78))
-	_part(chest, _box(0.07, 0.06, 0.02), Vector3(0, -0.02, -0.13), m_gold)
-	# çapraz kayış
-	var strap := _part(chest, _box(0.05, 0.5, 0.02), Vector3(0, 0.25, -0.14), m_leather)
-	strap.rotation.z = 0.6
-
-	# --- omuzlar ve kollar
-	sh_l = _joint(chest, Vector3(-0.215, 0.43, 0))
-	sh_r = _joint(chest, Vector3(0.215, 0.43, 0))
-	el_l = _arm(sh_l, -1.0)
-	el_r = _arm(sh_r, 1.0)
-
-	# --- boyun ve baş
-	_part(chest, _cyl(0.05, 0.045, 0.12), Vector3(0, 0.52, 0), m_skin)
-	head = _joint(chest, Vector3(0, 0.66, 0))
-	_part(head, _ball(0.105), Vector3(0, 0, 0), m_skin, Vector3(0.92, 1.12, 1.0))
-	# çene ve burun
-	_part(head, _ball(0.05), Vector3(0, -0.07, -0.05), m_skin, Vector3(1.2, 0.8, 1.0))
-	_part(head, _ball(0.018), Vector3(0, 0.0, -0.105), m_skin, Vector3(0.9, 1.4, 1.0))
-	# gözler (altın ışıltılı)
-	_part(head, _ball(0.014), Vector3(-0.036, 0.025, -0.092), m_eye)
-	_part(head, _ball(0.014), Vector3(0.036, 0.025, -0.092), m_eye)
-	# kukulete: başın arkasını ve üstünü saran, öne açık
-	_part(head, _ball(0.135), Vector3(0, 0.025, 0.035), m_navy, Vector3(1.0, 1.08, 1.0))
-	var hood_rim := TorusMesh.new()
-	hood_rim.inner_radius = 0.105
-	hood_rim.outer_radius = 0.125
-	var hr := _part(head, hood_rim, Vector3(0, 0.02, -0.075), m_gold, Vector3(0.95, 1.0, 1.15))
-	hr.rotation.x = PI * 0.5
-	# kukuleteden omuzlara inen yaka
-	_part(chest, _ball(0.2), Vector3(0, 0.47, 0.03), m_navy2, Vector3(1.25, 0.4, 0.95))
-
-	# --- pelerin: omuzlardan sarkan, arkada dalgalanan
-	cape = _joint(chest, Vector3(0, 0.46, 0.14))
-	var cm := _part(cape, _box(0.5, 1.15, 0.025), Vector3(0, -0.56, 0.0), m_navy2)
-	cm.scale = Vector3(1.0, 1.0, 1.0)
-	var cape_low := _part(cape, _box(0.58, 0.5, 0.024), Vector3(0, -0.92, 0.01), m_navy2)
-	cape_low.scale = Vector3(1.0, 1.0, 1.0)
-	_part(cape, _box(0.585, 0.035, 0.03), Vector3(0, -1.165, 0.01), m_gold)
-	# pelerin tokaları
-	_part(chest, _ball(0.035), Vector3(-0.17, 0.45, -0.06), m_gold)
-	_part(chest, _ball(0.035), Vector3(0.17, 0.45, -0.06), m_gold)
+	# Use the same control nodes as the combat, hub and network pose code.
+	var controls := {}
+	for i in rig.get_bone_count():
+		var parent := rig.get_bone_parent(i)
+		var rest := rig.get_bone_global_rest(i)
+		var base := rig.get_bone_global_rest(parent) if parent>=0 else Transform3D.IDENTITY
+		var joint := _joint(_drivers[parent] if parent>=0 else motion, rest.origin-base.origin)
+		controls[rig.get_bone_name(i)] = joint
+		_drivers.append(joint)
+		_pre.append(base.basis.orthonormalized().transposed())
+		_post.append(rest.basis.orthonormalized())
+	body=controls.Body
+	chest=controls.Chest
+	head=controls.Head
+	cape=controls.Cape
+	hem=controls.Hem
+	ankle_l=controls.AnkleL
+	ankle_r=controls.AnkleR
+	hip_l=controls.HipL
+	hip_r=controls.HipR
+	knee_l=controls.KneeL
+	knee_r=controls.KneeR
+	sh_l=controls.ShoulderL
+	sh_r=controls.ShoulderR
+	el_l=controls.ElbowL
+	el_r=controls.ElbowR
+	sh_l.rotation.z=-0.10
+	sh_r.rotation.z=0.10
+	_breath=rig.find_bone("Chest")
+	_sync_rig()
 
 
-func _leg(hip: Node3D) -> Node3D:
-	# uyluk
-	_part(hip, _capsule(0.075, 0.46), Vector3(0, -0.22, 0), m_dark)
-	var knee := _joint(hip, Vector3(0, -0.44, 0))
-	_part(knee, _ball(0.07), Vector3.ZERO, m_dark)
-	# baldır ve çizme
-	_part(knee, _capsule(0.06, 0.42), Vector3(0, -0.2, 0), m_dark)
-	_part(knee, _cyl(0.072, 0.078, 0.24), Vector3(0, -0.3, 0), m_leather)
-	_part(knee, _cyl(0.082, 0.082, 0.03), Vector3(0, -0.18, 0), m_gold)
-	# ayak (öne doğru uzanan)
-	_part(knee, _box(0.11, 0.07, 0.24), Vector3(0, -0.445, -0.05), m_leather)
-	return knee
+func _process(_delta: float) -> void:
+	_sync_rig()
 
 
-func _arm(shoulder: Node3D, side: float) -> Node3D:
-	# omuzluk (altın)
-	_part(shoulder, _ball(0.09), Vector3(side * 0.01, 0.01, 0), m_gold, Vector3(1.15, 0.75, 1.0))
-	# üst kol
-	_part(shoulder, _capsule(0.055, 0.3), Vector3(0, -0.15, 0), m_navy)
-	var elbow := _joint(shoulder, Vector3(0, -0.29, 0))
-	# ön kol, bileklik, el
-	_part(elbow, _capsule(0.048, 0.27), Vector3(0, -0.13, 0), m_navy)
-	_part(elbow, _cyl(0.055, 0.052, 0.1), Vector3(0, -0.21, 0), m_leather)
-	_part(elbow, _cyl(0.057, 0.057, 0.02), Vector3(0, -0.165, 0), m_gold)
-	_part(elbow, _ball(0.05), Vector3(0, -0.3, 0), m_skin, Vector3(0.8, 1.15, 0.9))
-	shoulder.rotation.z = side * 0.08   # kollar gövdeye yapışık durmasın
-	return elbow
+func _sync_rig() -> void:
+	# Convert controller rotations to each bone's parent space.
+	for i in _drivers.size():
+		var pose := _pre[i] * _drivers[i].basis * _post[i]
+		rig.set_bone_pose_rotation(i,pose.get_rotation_quaternion())
+	rig.set_bone_pose_position(_breath,_pre[_breath]*chest.position)
 
 
 # ---------------------------------------------------------------- hareket
@@ -311,46 +212,81 @@ func _physics_process(delta: float) -> void:
 		camera.look_ahead = Vector3.ZERO
 
 
+# All offsets are local to the model. The gameplay pivot keeps its aim basis.
+var motion: Node3D
+var ankle_l: Node3D
+var ankle_r: Node3D
+var hem: Node3D
+var _pace := 0.0
+var _cloth := 0.15
+var _hem_angle := 0.0
+var _cloth_clock := 0.0
+var _stride := 0.0
+var _dash_blend := 0.0
+
+
+# Two-link sagittal IK. The ankle is 10 cm above the sole.
+func _plant(left: bool, forward: float, lift: float, pitch: float, spread: float) -> void:
+	var thigh := hip_l if left else hip_r
+	var shin := knee_l if left else knee_r
+	var foot := ankle_l if left else ankle_r
+	var height := 0.82 + motion.position.y - lift
+	var reach := clampf(Vector2(forward,height).length(),0.085,0.82)
+	var knee := -acos(clampf((reach*reach-0.44*0.44-0.38*0.38)/(2.0*0.44*0.38),-1,1))
+	var hip := atan2(forward,height)-atan2(0.38*sin(knee),0.44+0.38*cos(knee))
+	var side := -1.0 if left else 1.0
+	thigh.rotation = Vector3(hip,0,side*spread)
+	shin.rotation = Vector3(knee,0,0)
+	foot.rotation = Vector3(pitch-hip-knee,-side*0.06,-side*spread)
+
+
+func _step_leg(left: bool, phase: float, stride: float, contact: float, run: float) -> void:
+	var along := 1.0-2.0*phase/contact
+	var lift := 0.0
+	var pitch := 0.0
+	if phase>contact:
+		var swing := (phase-contact)/(1.0-contact)
+		var arc := sin(PI*swing)
+		along = -cos(PI*swing)-0.24*sin(TAU*swing)
+		lift = arc*arc*(0.135+0.15*run)*(1.0+0.45*cos(PI*swing))
+		pitch = -arc*(0.43+0.52*run)*cos(PI*swing)
+	var rest := 0.084 if left else -0.084
+	_plant(left,lerpf(rest,along*stride,walk_amt),lift*walk_amt,pitch*walk_amt,0.05)
+
+
 func _animate(delta: float, spd: float) -> void:
-	var dashing := dash_t > 0.0
-	var target := clampf(spd / SPEED, 0.0, 1.0)
-	walk_amt = lerpf(walk_amt, target, 10.0 * delta)
-	walk_t += delta * (2.0 + spd * 1.25)
-
-	var s := sin(walk_t)
-	var swing := s * 0.65 * walk_amt
-	# bacaklar: uyluk öne-arkaya, diz geride kalan bacakta bükülür
-	hip_l.rotation.x = swing
-	hip_r.rotation.x = -swing
-	knee_l.rotation.x = -maxf(0.0, -s) * 1.0 * walk_amt - 0.05
-	knee_r.rotation.x = -maxf(0.0, s) * 1.0 * walk_amt - 0.05
-	# kollar bacakların tersine, dirsekler hafif bükük
-	sh_l.rotation.x = -swing * 0.8
-	sh_r.rotation.x = swing * 0.8
-	el_l.rotation.x = 0.2 + maxf(0.0, -swing) * 0.6
-	el_r.rotation.x = 0.2 + maxf(0.0, swing) * 0.6
-
-	# adım zıplaması, gövde salınımı ve nefes
-	var bob := absf(cos(walk_t)) * 0.045 * walk_amt
-	var breathe := sin(_t * 2.2) * 0.008 * (1.0 - walk_amt)
-	pivot.position.y = bob
-	body.rotation.x = lerpf(body.rotation.x, -0.12 * walk_amt - (0.35 if dashing else 0.0), 12.0 * delta)
-	chest.rotation.y = -swing * 0.15
-	chest.position.y = 0.12 + breathe
-	head.rotation.y = swing * 0.1
-
-	# atılmada bacaklar açılır
-	if dashing:
-		hip_l.rotation.x = 0.7
-		hip_r.rotation.x = -0.6
-		knee_r.rotation.x = -0.9
-		sh_l.rotation.x = 0.5
-		sh_r.rotation.x = 0.5
-
-	# pelerin: hızla geriye kalkar, hafifçe dalgalanır
-	var lift := 0.12 + walk_amt * 0.45 + (0.5 if dashing else 0.0)
-	var flutter := sin(_t * 6.0) * 0.05 * (0.3 + walk_amt)
-	cape.rotation.x = lerpf(cape.rotation.x, -(lift + flutter), 8.0 * delta)
+	var speed := clampf(spd,0.0,10.5)
+	var run := smoothstep(6.0,9.5,speed)
+	_pace = lerpf(_pace,run,1.0-exp(-15.0*delta))
+	walk_amt = move_toward(walk_amt,clampf(speed/3.5,0.0,1.0),delta*8.0)
+	var rate := 1.1+0.17*speed
+	var contact := lerpf(0.49,0.33,smoothstep(1.0,6.0,speed))-0.073*run
+	_stride = lerpf(_stride,minf(0.425,speed*contact/(2.0*rate)),1.0-exp(-24.0*delta))
+	walk_t = fposmod(walk_t+delta*rate*walk_amt,1.0)
+	var cycle := TAU*(walk_t-contact*0.5)
+	var sway := sin(cycle)*walk_amt
+	var breath := sin(_t*2.6)*(1.0-walk_amt)
+	var bob := (1.0-cos(2.0*cycle)) * 0.5
+	pivot.position.y = 0.0
+	motion.position = Vector3(-0.024*cos(cycle)*walk_amt,-0.018-walk_amt*(0.078+0.025*_pace-bob*(0.054+0.046*_pace)),0)
+	motion.rotation = Vector3.ZERO
+	_step_leg(true,walk_t,_stride,contact,_pace)
+	_step_leg(false,fposmod(walk_t+0.5,1.0),_stride,contact,_pace)
+	body.rotation = Vector3(-0.045-walk_amt*(0.14+0.21*_pace),0.06*sway,0.035*sway)
+	chest.position.y = 0.12+0.008*breath
+	chest.rotation = Vector3(0.035,0.17*sway-0.10*(1.0-walk_amt),-0.042*sway)
+	head.rotation = Vector3(-body.rotation.x*0.75-0.036+0.025*breath,-chest.rotation.y*0.8,0.0)
+	sh_l.rotation = Vector3(0.03+sway*(0.52+0.33*_pace),0,-0.14)
+	sh_r.rotation = Vector3(0.12-sway*(0.27+0.11*_pace),0,0.18)
+	el_l.rotation = Vector3(0.24+walk_amt*(0.54+0.49*_pace)+0.15*sway,0,0)
+	el_r.rotation = Vector3(0.43+walk_amt*0.26-0.12*sway,0,0)
+	_cloth_clock = fposmod(_cloth_clock+delta*(3.7+speed*0.69),TAU)
+	_dash_blend = move_toward(_dash_blend,1.0 if dash_t>0.0 else 0.0,delta*(30.0 if dash_t>0.0 else 8.0))
+	var lift := 0.16+walk_amt*(0.44+0.21*_pace)+_dash_blend*0.46
+	_cloth = lerpf(_cloth,lift,1.0-exp(-13.0*delta))
+	_hem_angle = lerpf(_hem_angle,_cloth,1.0-exp(-7.0*delta))
+	cape.rotation = Vector3(-_cloth+0.037*sin(_cloth_clock),-0.11*sway,0.04*sway)
+	hem.rotation = Vector3((_cloth-_hem_angle)*0.7+sin(_cloth_clock-0.9)*(0.046+0.12*walk_amt),0,-0.09*sway)
 
 
 ## Tepkili hareket: yeni yön mevcut hızla ters düşüyorsa hız o eksende anında kesilir,

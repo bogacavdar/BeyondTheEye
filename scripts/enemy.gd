@@ -882,7 +882,10 @@ func _build() -> void:
 			"brute":
 				_build_champion()
 			_:
-				_build_imp()
+				if legacy_imp:
+					_build_imp()
+				else:
+					_build_ember_imp()
 	elif zone == "taurus":
 		m_eye.emission = Color(0.75, 1.0, 0.35)
 		m_claw.emission = Color(0.5, 0.9, 0.3)
@@ -1034,6 +1037,8 @@ func _build() -> void:
 			_:
 				_build_shade()
 
+	if not pebble and (legacy_imp or zone != "aries" or kind != "shade"):
+		preload("res://scripts/zodiac_mantle.gd").equip(vis, zone, kind)
 	_claw_base = m_claw.emission
 	_eye_base = m_eye.emission
 	# saldırı uyarısı (dünya koordinatında durur)
@@ -1183,6 +1188,33 @@ func _ram_horn(parent: Node3D, at: Vector3, side: float, k: float, mat: Material
 		var r := (0.18 + float(i) * 0.02) * k
 		var p := at + Vector3(side * (r * 0.6 + float(i) * 0.025 * k), sin(a) * r, cos(a) * r * 0.9 + 0.05 * k)
 		_part(parent, _sph((0.1 - float(i) * 0.008) * k), p, mat)
+
+
+var legacy_imp := false
+var _obsidian: ShaderMaterial
+
+func _build_ember_imp() -> void:
+	var figure := preload("res://assets/models3d/ember_imp.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	for part in figure.find_children("*","MeshInstance3D",true,false):
+		for surface in part.mesh.get_surface_count():
+			var mat: Material = part.mesh.surface_get_material(surface)
+			match mat.resource_name:
+				"Ember": part.set_surface_override_material(surface,m_eye)
+				"Talons": part.set_surface_override_material(surface,m_claw)
+				"Obsidian":
+					if _obsidian == null:
+						_obsidian = ShaderMaterial.new()
+						_obsidian.shader = preload("res://shaders/ember_obsidian.gdshader")
+						_obsidian.set_shader_parameter("rock", mat.albedo_texture)
+						_obsidian.set_shader_parameter("magma", mat.emission_texture)
+						_obsidian.set_shader_parameter("polish", mat.roughness_texture)
+						_obsidian.next_pass = m_body.next_pass
+					part.set_surface_override_material(surface, _obsidian)
+	m_eye.albedo_color = Color("ff6919")
+	m_claw.albedo_color = Color("932913")
 
 
 func _build_imp() -> void:
@@ -4273,6 +4305,10 @@ func _animate(delta: float) -> void:
 		m_claw.emission = _claw_base
 		m_eye.emission = _eye_base
 	m_eye.emission_energy_multiplier = glow
+	if _obsidian != null:
+		_obsidian.set_shader_parameter("flash", _flash)
+		_obsidian.set_shader_parameter("burn", 1.0 if _burn_t > 0.0 else 0.0)
+		_obsidian.set_shader_parameter("warning", 1.0 if state in ["windup", "act"] else 0.0)
 	m_claw.emission_energy_multiplier = claw_glow
 	var base_b := _base_body.lerp(Color(1.0, 0.4, 0.1), 0.6) if _burn_t > 0.0 else _base_body
 	m_body.emission = base_b.lerp(Color(1.0, 0.95, 0.85), _flash)

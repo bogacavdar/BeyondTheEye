@@ -9,7 +9,7 @@ Astroloji temalı, Hades tarzı bir aksiyon roguelite. Godot 4.7.2 ile yapılıy
 
 ## Windows’ta başlangıç
 
-ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye.exe** dosyasını aç. Kurulum gerekmez. Fix10 önceki düzeltmeleri içerir. Çift çizgi gördüğünde Shift ile savuştur. Kesikli çizgi ve oklar gördüğünde Boşluk ile atıl. Önceki savaş ve menü düzeltmeleri ile güncel kontrol rehberini içerir.
+ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix12.exe** dosyasını aç. Kurulum gerekmez. Fix12 ile Yolcu’nun yürüyüşü, koşusu, saldırıları, atılması, savuşturması ve düşüşü yenilendi. Çift çizgi gördüğünde Shift ile savuştur. Kesikli çizgi ve oklar gördüğünde Boşluk ile atıl. Önceki savaş ve menü düzeltmeleri ile güncel kontrol rehberini içerir.
 
 **Altın uyarı gördüğünde** darbe gelmeden hemen önce Shift ile savuştur. **Kızıl uyarıda** Boşluk ile atıl. Koşmaya devam etmek için hareket ederken Boşluk tuşunu basılı tut.
 
@@ -72,3 +72,15 @@ Projeyi Godot 4.7.2 ile açın (`project.godot`). Ana sahne: `scenes/main.tscn`.
 `main` dalına her gönderimde GitHub Actions oyunu Web için derleyip GitHub Pages'e yayınlar.
 
 Ses kaynakları ve lisansları: `audio/KAYNAKLAR.txt` (hepsi CC0).
+
+
+## Geliştirme
+
+Güncel durum ve açık işler için [PROJECT_STATUS.md](PROJECT_STATUS.md) dosyasını kullan. Çalışma düzeni [AGENTS.md](AGENTS.md) içinde yer alır.
+
+- Hızlı kontrol `./tools/Verify.ps1`
+- Sahne kontrolü `./tools/Verify.ps1 -Scene res://scenes/hub.tscn`
+- Kapsamlı kontrol `./tools/Verify.ps1 -Full`
+- Windows paketi `./tools/Export-Windows.ps1`
+
+Godot bulunamazsa `GODOT_BIN` ortam değişkenini ayarla veya `-Godot` parametresini kullan. Test günlükleri `.godot/verification` altında tutulur.
