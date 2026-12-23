@@ -392,24 +392,44 @@ func _draw_button(cv: Control, i: int) -> void:
 	var w := f.get_string_size(lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	cv.draw_string(f, p + Vector2(-w * 0.5, fs * 0.35), lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1.0, 0.95, 0.85, 0.95 * (1.0 if rd >= 1.0 else 0.55)))
 	var sub := tr(String(b["sub"]))
+	if String(b["action"]) == "parry" and TranslationServer.get_locale().begins_with("tr"):
+		sub = "SAVUŞTURMA"   # masaüstü beceri çubuğuyla aynı
 	if b.has("skill") and hero != null and is_instance_valid(hero) and hero.get("kit") != null:
 		sub = tr(String(hero.kit["skills"][int(b["skill"])]["name"]))
 	if sub != "":
 		# T-29: alt etiket en fazla 2r+16 px; sığmazsa yazı 14'e kadar küçülür, yine sığmazsa iki satır
-		var max_w := 2.0 * r + 16.0
-		var sfs := 18
-		while sfs > 14 and font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x > max_w:
+		# telefon (Adım 18 sonrası): etiketler telefonda okunur boyda (eskisinin ~1,5 katı)
+		var max_w := (2.0 * r + 16.0) * 1.5
+		var sfs := 27
+		while sfs > 21 and font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x > max_w:
 			sfs -= 1
 		var sub_lines: Array = [sub]
 		if font.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x > max_w and sub.contains(" "):
 			var words := sub.split(" ")
 			var half := int(ceil(words.size() / 2.0))
 			sub_lines = [" ".join(words.slice(0, half)), " ".join(words.slice(half))]
+		# Telefon (Adım 18 sonrası): yay üstündeki düğmelerin etiketi düğmenin altına değil, saldırı merkezinden dışarı
+		# doğru yana yazılır; alttaki yazı komşu düğmenin dairesine biniyordu (TAKIMYILDIZI ADIMI, IŞIK DALGASI)
+		if ARC_ACTIONS.has(String(b["action"])) and not use_lit:
+			var c0: Vector2 = _buttons[0]["pos"]
+			var dv := (p - c0).normalized()
+			var bw := 0.0
+			for sl0 in sub_lines:
+				bw = maxf(bw, font.get_string_size(String(sl0), HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x)
+			var bh := float(sub_lines.size()) * (sfs + 2.0)
+			var an := p + dv * (r + 10.0)
+			var tl := an + Vector2(-bw if dv.x < -0.35 else (-bw * 0.5 if absf(dv.x) <= 0.35 else 0.0), -bh if dv.y < -0.35 else (-bh * 0.5 if absf(dv.y) <= 0.35 else 0.0))
+			for li in sub_lines.size():
+				var sl := String(sub_lines[li])
+				var sw := font.get_string_size(sl, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
+				var lx := tl.x + (bw - sw if dv.x < -0.35 else (bw - sw) * 0.5)
+				cv.draw_string(font, Vector2(lx, tl.y + sfs * 0.85 + float(li) * (sfs + 2.0)), sl, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs, Color(gold.r, gold.g, gold.b, 0.75))
+			return
 		for li in sub_lines.size():
 			var sl := String(sub_lines[li])
 			var sw := font.get_string_size(sl, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 			if use_lit:
-				sfs = 24
+				sfs = 36
 				sw = font.get_string_size(sl, HORIZONTAL_ALIGNMENT_LEFT, -1, sfs).x
 				cv.draw_rect(Rect2(p + Vector2(-sw * 0.5 - 12.0, -sfs * 0.5 - 8.0), Vector2(sw + 24.0, sfs + 14.0)), Color(0.01, 0.015, 0.05, 0.92))
 				cv.draw_rect(Rect2(p + Vector2(-sw * 0.5 - 12.0, -sfs * 0.5 - 8.0), Vector2(sw + 24.0, sfs + 14.0)), gold, false, 2.0)

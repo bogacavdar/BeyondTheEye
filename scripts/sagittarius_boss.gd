@@ -19,6 +19,13 @@ var _shots := 0
 var _gallop_from := Vector3.ZERO
 var _gallop_to := Vector3.ZERO
 var m_coat: StandardMaterial3D
+## Okçu Kral modeli (art/pipeline/grup1/sagittarius.py): ayrı üretilmiş at ve insan gövdesi, takımyıldız yayı.
+const ARCHER_MODEL := preload("res://assets/models3d/sagittarius_boss.glb")
+const FLASH := Color(1.0, 0.91, 0.75)
+## true: eski ilkel parçalı kentaur (legacy)
+var legacy_sagittarius := false
+var _kv_mats: Array = []
+var _weave: Node3D
 
 
 func _init() -> void:
@@ -52,35 +59,10 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.9
-	# at gövdesi
-	_part(vis, _sph(0.9), Vector3(0, 1.9, 0.4), m_coat, Vector3(0.85, 0.75, 1.6))
-	for i in 4:
-		var x := -0.45 if i % 2 == 0 else 0.45
-		var z := -0.5 if i < 2 else 1.3
-		_part(vis, _cone(0.14, 0.2, 1.6), Vector3(x, 0.8, z), m_coat)
-		_part(vis, _sph(0.2), Vector3(x, 0.05, z), m_horn, Vector3(1.0, 0.5, 1.2))
-	var tail := _part(vis, _cone(0.18, 0.04, 1.5), Vector3(0, 2.0, 1.9), m_horn)
-	tail.rotation.x = 0.9
-	# insan üst gövde ve baş
-	_part(vis, _cone(0.45, 0.55, 1.4), Vector3(0, 3.1, -0.7), m_coat)
-	head = Node3D.new()
-	head.position = Vector3(0, 4.1, -0.75)
-	vis.add_child(head)
-	_part(head, _sph(0.32), Vector3.ZERO, m_body)
-	for s in [-1.0, 1.0]:
-		_part(head, _sph(0.06), Vector3(s * 0.12, 0.05, -0.28), m_eye, Vector3(1.4, 0.7, 1.0))
-	for i in 7:
-		var a := -0.9 + float(i) * 0.3
-		var sp := _part(head, _cone(0.06, 0.0, 0.4), Vector3(sin(a) * 0.28, 0.35, cos(a) * 0.08), m_horn)
-		sp.rotation.z = -a * 0.5
-	arm_l = _arm_s(-1.0)
-	arm_r = _arm_s(1.0)
-	# dev yay
-	var bow := TorusMesh.new()
-	bow.inner_radius = 1.3
-	bow.outer_radius = 1.42
-	var bw := _part(arm_l, bow, Vector3(0, -1.0, -0.2), m_horn, Vector3(1.0, 1.0, 0.3))
-	bw.rotation.y = PI * 0.5
+	if legacy_sagittarius:
+		_build_legacy()
+	else:
+		_build_model()
 	mane = CPUParticles3D.new()
 	mane.amount = 24
 	mane.lifetime = 1.5
@@ -112,6 +94,91 @@ func _build() -> void:
 	tele.visible = false
 	add_child(tele)
 	tele.top_level = true
+
+
+## Eski ilkel parçalı kentaur (legacy_sagittarius = true)
+func _build_legacy() -> void:
+	# at gövdesi
+	_part(vis, _sph(0.9), Vector3(0, 1.9, 0.4), m_coat, Vector3(0.85, 0.75, 1.6))
+	for i in 4:
+		var x := -0.45 if i % 2 == 0 else 0.45
+		var z := -0.5 if i < 2 else 1.3
+		_part(vis, _cone(0.14, 0.2, 1.6), Vector3(x, 0.8, z), m_coat)
+		_part(vis, _sph(0.2), Vector3(x, 0.05, z), m_horn, Vector3(1.0, 0.5, 1.2))
+	var tail := _part(vis, _cone(0.18, 0.04, 1.5), Vector3(0, 2.0, 1.9), m_horn)
+	tail.rotation.x = 0.9
+	# insan üst gövde ve baş
+	_part(vis, _cone(0.45, 0.55, 1.4), Vector3(0, 3.1, -0.7), m_coat)
+	head = Node3D.new()
+	head.position = Vector3(0, 4.1, -0.75)
+	vis.add_child(head)
+	_part(head, _sph(0.32), Vector3.ZERO, m_body)
+	for s in [-1.0, 1.0]:
+		_part(head, _sph(0.06), Vector3(s * 0.12, 0.05, -0.28), m_eye, Vector3(1.4, 0.7, 1.0))
+	for i in 7:
+		var a := -0.9 + float(i) * 0.3
+		var sp := _part(head, _cone(0.06, 0.0, 0.4), Vector3(sin(a) * 0.28, 0.35, cos(a) * 0.08), m_horn)
+		sp.rotation.z = -a * 0.5
+	arm_l = _arm_s(-1.0)
+	arm_r = _arm_s(1.0)
+	# dev yay
+	var bow := TorusMesh.new()
+	bow.inner_radius = 1.3
+	bow.outer_radius = 1.42
+	var bw := _part(arm_l, bow, Vector3(0, -1.0, -0.2), m_horn, Vector3(1.0, 1.0, 0.3))
+	bw.rotation.y = PI * 0.5
+
+
+## Okçu Kral: dokulu at ve kral, iri baş, zırhlı kollar, sol elde yıldızlı kirişli altın yay (2. evre yıldız örgüsü).
+func _build_model() -> void:
+	m_coat.albedo_color = Color.WHITE
+	m_coat.emission = Color(0.4, 0.25, 1.0)
+	m_body.albedo_color = Color.WHITE
+	m_body.roughness = 0.45
+	var armor := _m(Color(0.38, 0.2, 0.67), 0.4, 0.3)
+	var leather := _m(Color(0.27, 0.17, 0.16), 0.7)
+	var string := StandardMaterial3D.new()
+	string.albedo_color = Color(1.0, 0.93, 0.7)
+	string.emission_enabled = true
+	string.emission = GOLD
+	string.emission_energy_multiplier = 2.5
+	var weave := StandardMaterial3D.new()
+	weave.albedo_color = Color(0.75, 0.65, 1.0)
+	weave.emission_enabled = true
+	weave.emission = Color(0.7, 0.6, 1.0)
+	weave.emission_energy_multiplier = 3.0
+	_kv_mats = [armor, leather, m_horn]
+	for mm in [m_coat, m_body, armor, m_horn]:
+		mm.rim_enabled = true
+		mm.rim = 0.4
+		mm.rim_tint = 0.3
+	for mm in [armor, leather]:
+		mm.emission_enabled = true
+		mm.emission = FLASH
+		mm.emission_energy_multiplier = 0.0
+	m_horn.emission_enabled = true
+	m_horn.emission = FLASH
+	var by_name := {"HorseSkin": m_coat, "ArcherSkin": m_body, "Armor": armor, "Gold": m_horn, "Leather": leather,
+		"Ember": m_eye, "String": string, "Weave": weave}
+	var fig: Node3D = ARCHER_MODEL.instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	fig.position.y = 0.09   # şahlanınca (roar) yay ucu eski modelden derine girmesin (yalnız görsel)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if sm is BaseMaterial3D and (key == "HorseSkin" or key == "ArcherSkin"):
+				var tm: StandardMaterial3D = by_name[key]
+				if tm.albedo_texture == null:
+					tm.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	_weave = arm_l.get_node("Weave")
+	_weave.visible = false
 
 
 func _arm_s(side: float) -> Node3D:
@@ -407,3 +474,11 @@ func _animate(delta: float) -> void:
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, draw * 0.9, minf(12.0 * delta, 1.0))
 	m_eye.emission_energy_multiplier = glow
 	m_coat.emission_energy_multiplier = 0.25 + _flash * 3.0
+	if not legacy_sagittarius:
+		m_coat.emission_energy_multiplier = 0.08 + _flash * 1.8
+		m_body.emission_energy_multiplier = 0.05 + _flash * 1.8
+		for mm in _kv_mats:
+			mm.emission_energy_multiplier = _flash * 0.9
+		# 2. evreden yay yıldız enerjisiyle örülür (iki oyunculu kopyada evre set ile gelir)
+		if _weave.visible != (phase >= 2):
+			_weave.visible = phase >= 2

@@ -23,6 +23,13 @@ var _hidden := false
 var m_chitin: StandardMaterial3D
 var m_venom: StandardMaterial3D
 var _tail: Node3D
+## 4. grup: yeni model (art/pipeline/grup4/scorpio.py). Eski kodla kurulan model legacy_scorpio ile durur.
+const SCORP_MODEL_PATH := "res://assets/models3d/scorpio_boss.glb"
+var legacy_scorpio := false
+var m_under: StandardMaterial3D
+var m_membrane: StandardMaterial3D
+var m_ruby: StandardMaterial3D
+var _anka := 0.0   # Anka görünüşü 0..1 (kopyada evreden okunur)
 
 
 func _init() -> void:
@@ -57,6 +64,14 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.9
+	if legacy_scorpio or not ResourceLoader.exists(SCORP_MODEL_PATH):
+		_build_legacy()
+	else:
+		_build_model()
+	_build_fx()
+
+
+func _build_legacy() -> void:
 	# gövde parçaları
 	for k in 4:
 		_part(vis, _sph(0.9 - float(k) * 0.08), Vector3(0, 1.2, -0.8 + float(k) * 0.65), m_chitin, Vector3(1.3, 0.6, 0.9))
@@ -84,6 +99,62 @@ func _build() -> void:
 	_part(_tail, _sph(0.3), Vector3(0, 3.0, -1.2), m_venom)
 	var sting := _part(_tail, _cone(0.15, 0.0, 0.7), Vector3(0, 2.8, -1.6), m_venom)
 	sting.rotation.x = -2.2
+
+
+## Zehrin Kraliçesi: parlak obsidyen kabuk (pişmiş doku, cila, kenar ışığı), zehir yeşili damar ve eklem zarları,
+## eklemli bacaklar, keel'li iri kıskaçlar, ağız kıskaçları ve gözler, boğumlu kuyruk, ucunda kızıl Antares yakutu.
+## Kabuk (m_chitin, m_under) ve zehir (m_venom, m_membrane) ayrı malzemedir: Anka'da kabuk kor, damar kehribar ateş olur.
+func _build_model() -> void:
+	m_chitin.albedo_color = Color.WHITE
+	m_chitin.roughness = 0.18
+	m_chitin.metallic = 0.15
+	m_chitin.clearcoat_enabled = true
+	m_chitin.clearcoat = 0.8
+	m_chitin.clearcoat_roughness = 0.12
+	m_chitin.emission = VENOM
+	m_chitin.emission_energy_multiplier = 0.0
+	m_under = _m(Color.WHITE, 0.4, 0.1)
+	m_under.emission_enabled = true
+	m_under.emission = FLAME
+	m_under.emission_energy_multiplier = 0.0
+	for mm in [m_chitin, m_under]:
+		mm.rim_enabled = true
+		mm.rim = 0.55          # koyu arenada silüet kenar ışığıyla ayrılsın
+		mm.rim_tint = 0.35
+	m_membrane = _m(Color(0.12, 0.4, 0.12), 0.5)
+	m_membrane.emission_enabled = true
+	m_membrane.emission = VENOM
+	m_membrane.emission_energy_multiplier = 0.8
+	m_venom.emission_energy_multiplier = 1.6   # damarlar okunur ama parlama ayrıntıyı silmez
+	m_ruby = _m(Color(0.75, 0.04, 0.06), 0.12, 0.2)
+	m_ruby.emission_enabled = true
+	m_ruby.emission = Color(1.0, 0.1, 0.08)
+	m_ruby.emission_energy_multiplier = 2.2
+	m_ruby.rim_enabled = true
+	m_ruby.rim = 0.4
+	var by_name := {"Chitin": m_chitin, "Under": m_under, "Membrane": m_membrane, "Venom": m_venom, "Ruby": m_ruby, "Eye": m_eye}
+	var fig: Node3D = (load(SCORP_MODEL_PATH) as PackedScene).instantiate()
+	fig.name = "Figure"
+	fig.scale = Vector3.ONE / 0.9   # model metre ölçüsünde; vis 0.9
+	fig.position.y = 0.12   # ayak uçları eski modelin en alt noktasının altına inmesin (yalnız görsel)
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "Chitin" and m_chitin.albedo_texture == null and sm is BaseMaterial3D:
+				m_chitin.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+				m_under.albedo_texture = m_chitin.albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	_tail = fig.get_node("Tail")
+
+
+func _build_fx() -> void:
+	var model := not legacy_scorpio and m_under != null
 	mane = CPUParticles3D.new()
 	mane.amount = 20
 	mane.lifetime = 1.6
@@ -95,7 +166,7 @@ func _build() -> void:
 	mane.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	mane.emission_sphere_radius = 0.5
 	mane.gravity = Vector3(0, -1.0, 0)
-	mane.position = Vector3(0, 3.0, -1.2)
+	mane.position = Vector3(0, 2.75, -1.25) if model else Vector3(0, 3.0, -1.2)   # yeni modelde zehir kesesi / Antares
 	_tail.add_child(mane)
 	var l := OmniLight3D.new()
 	l.light_color = VENOM
@@ -391,11 +462,12 @@ func _rebirth() -> void:
 	Fx.flash_light(global_position + Vector3(0, 3, 0), FLAME, 14.0, 20.0, 1.2)
 	Sfx.play("bossroar", 0.0, 0.0, 0, 0.6)
 	Sfx.play("boom", -4.0, 0.0, 0, 0.6)
-	m_chitin.albedo_color = Color(0.35, 0.12, 0.08)
-	m_chitin.emission = FLAME
-	m_chitin.emission_energy_multiplier = 0.6
-	m_venom.albedo_color = FLAME
-	m_venom.emission = FLAME
+	if m_under == null:
+		m_chitin.albedo_color = Color(0.35, 0.12, 0.08)
+		m_chitin.emission = FLAME
+		m_chitin.emission_energy_multiplier = 0.6
+		m_venom.albedo_color = FLAME
+		m_venom.emission = FLAME
 	m_eye.emission = Color(1.0, 0.8, 0.3)
 	mane.material_override = Fx.emissive(FLAME, 4.0)
 	mane.amount = 70
@@ -450,3 +522,25 @@ func _animate(delta: float) -> void:
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, open, minf(12.0 * delta, 1.0))
 	_tail.rotation.x = lerpf(_tail.rotation.x, tail + sin(_t * 2.0) * 0.05, minf(10.0 * delta, 1.0))
 	m_eye.emission_energy_multiplier = glow
+	if m_under != null:
+		_animate_model(delta)
+
+
+## Yeni model: Anka (kopyada da evreden: yeniden doğuş 3. evredir) ve vuruş parlaması.
+## Kabuk kor turuncusu (doku üstüne ışıma), damar ve zarlar kehribar ateş; kabuk ve zehir ayrı kalır.
+func _animate_model(delta: float) -> void:
+	var on := _reborn or phase >= 3
+	if m_eye.emission_energy_multiplier <= 5.0:
+		m_eye.emission_energy_multiplier *= 0.45   # boşta kısık (beyaza patlamaz); hazırlıkta tam parlar: uyarı okunur
+	_anka = move_toward(_anka, 1.0 if on else 0.0, delta * 1.5)
+	var ember := Color(1.0, 0.42, 0.14)
+	m_chitin.albedo_color = Color.WHITE.lerp(Color(1.0, 0.55, 0.35), _anka)
+	m_chitin.emission = ember.lerp(Color(1.0, 0.95, 0.85), _flash) if _anka > 0.01 else VENOM.lerp(Color(1.0, 0.95, 0.85), _flash)
+	m_chitin.emission_energy_multiplier = 0.9 * _anka + _flash * 1.8
+	m_under.emission_energy_multiplier = 1.1 * _anka
+	m_venom.albedo_color = VENOM.lerp(Color(1.0, 0.62, 0.12), _anka)
+	m_venom.emission = VENOM.lerp(Color(1.0, 0.6, 0.1), _anka)
+	m_venom.emission_energy_multiplier = 1.6 + 1.0 * _anka
+	m_membrane.emission = VENOM.lerp(Color(1.0, 0.45, 0.08), _anka)
+	m_membrane.emission_energy_multiplier = 0.8 + 1.2 * _anka
+	m_ruby.emission_energy_multiplier = 2.2 + 1.5 * _anka

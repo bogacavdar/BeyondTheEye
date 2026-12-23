@@ -3,9 +3,9 @@
 // Kentaurlar mor-lacivert olduğu için zemin serin yeşil-gri tutuldu.
 shader_type spatial;
 
-uniform vec3 grass_a : source_color = vec3(0.3, 0.42, 0.36);
-uniform vec3 grass_b : source_color = vec3(0.45, 0.56, 0.48);
-uniform vec3 stone : source_color = vec3(0.5, 0.55, 0.6);
+uniform vec3 grass_a : source_color = vec3(0.33, 0.4, 0.37);
+uniform vec3 grass_b : source_color = vec3(0.4, 0.47, 0.43);
+uniform vec3 stone : source_color = vec3(0.42, 0.46, 0.49);
 uniform vec3 silver : source_color = vec3(0.85, 0.88, 0.95);
 uniform float arena_r = 11.0;
 
@@ -35,7 +35,7 @@ void fragment() {
 	vec3 c = mix(grass_a, grass_b, smoothstep(0.3, 0.75, n));
 	// düz taşlar
 	float st = smoothstep(0.68, 0.72, noise(p * 0.35 + 3.0));
-	c = mix(c, stone * (0.85 + noise(p * 3.0) * 0.2), st);
+	c = mix(c, stone * (0.85 + noise(p * 3.0) * 0.1), st);
 	float edge = smoothstep(arena_r - 0.4, arena_r - 0.25, r) * (1.0 - smoothstep(arena_r + 0.1, arena_r + 0.25, r));
 	c = mix(c, silver, edge * 0.85);
 	ALBEDO = c;

@@ -746,9 +746,12 @@ class Arrow extends Node3D:
 					return
 				if "hit_src" in e:
 					e.hit_src = "arrow"   # T-52: ağır ok aynayı kendi bayrağıyla kırar
-				e.take_hit(dmg, dir, kb, heavy, crit)
+				var dm := dmg
+				if owner_node != null and is_instance_valid(owner_node) and owner_node.has_method("arrow_mult"):
+					dm *= float(owner_node.arrow_mult(e))   # Adım 19, Gül Oku: yavaşlamış düşmana ek hasar
+				e.take_hit(dm, dir, kb, heavy, crit)
 				if owner_node != null and is_instance_valid(owner_node) and owner_node.has_method("on_ranged_hit"):
-					owner_node.on_ranged_hit(dmg, e)
+					owner_node.on_ranged_hit(dm, e)
 				Sfx.play("stab", -4.0, 0.12, 25, 1.1)
 				Sfx.play("hit", -10.0, 0.12, 25, 1.15)
 				if crit:

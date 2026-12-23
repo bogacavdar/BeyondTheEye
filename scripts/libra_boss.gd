@@ -21,6 +21,14 @@ var _tip_side := 0.0
 var _warned := false
 var m_jade: StandardMaterial3D
 var _beam: Node3D
+## Dengenin Hakemi modeli (art/pipeline/grup2/libra2.py, 2. tur): gözü koyu bantla bağlı hakem, yere yayılan üç katlı
+## ağır yeşim cüppe ve geniş omuz pelerini, gerçek kılıç, anıtsal altın terazi.
+const JUDGE_MODEL := preload("res://assets/models3d/libra_boss.glb")
+const FLASH := Color(1.0, 0.95, 0.85)
+## true: eski ilkel parçalı Terazi (legacy)
+var legacy_libra := false
+var _kv_mats: Array = []
+var _pan_mats: Array = []
 var _pans: Array = []
 
 
@@ -55,36 +63,10 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.85
-	_part(vis, _cone(1.1, 0.4, 2.8), Vector3(0, 1.4, 0), m_jade)
-	_part(vis, _sph(0.6), Vector3(0, 3.1, 0), m_body, Vector3(1.1, 1.1, 0.8))
-	head = Node3D.new()
-	head.position = Vector3(0, 4.0, 0)
-	vis.add_child(head)
-	_part(head, _sph(0.36), Vector3.ZERO, m_horn)
-	_part(head, BoxMesh.new(), Vector3(0, 0.0, -0.3), m_body, Vector3(0.5, 0.12, 0.05))
-	for s in [-1.0, 1.0]:
-		_part(head, _sph(0.06), Vector3(s * 0.12, 0.08, -0.32), m_eye)
-	for i in 5:
-		var a := -0.8 + float(i) * 0.4
-		var sp := _part(head, _cone(0.06, 0.0, 0.4), Vector3(sin(a) * 0.3, 0.4, cos(a) * 0.08), m_body)
-		sp.rotation.z = -a * 0.5
-	# dev terazi: yatay kol ve iki kefe
-	_beam = Node3D.new()
-	_beam.position = Vector3(0, 5.0, 0.2)
-	vis.add_child(_beam)
-	_part(_beam, _cone(0.08, 0.08, 1.4), Vector3(0, -0.7, 0), m_body)
-	var bar := _part(_beam, _cone(0.07, 0.07, 4.4), Vector3.ZERO, m_body)
-	bar.rotation.z = PI * 0.5
-	for s in [-1.0, 1.0]:
-		var pan := Node3D.new()
-		pan.position = Vector3(s * 2.2, 0, 0)
-		_beam.add_child(pan)
-		_part(pan, _cone(0.02, 0.02, 1.2), Vector3(0, -0.6, 0), m_body)
-		_part(pan, _sph(0.55), Vector3(0, -1.25, 0), m_jade if s < 0 else _m(ROSE, 0.3), Vector3(1.0, 0.35, 1.0))
-		_pans.append(pan)
-	arm_l = _sleeve(-1.0)
-	arm_r = _sleeve(1.0)
-	_part(arm_r, _cone(0.05, 0.03, 2.4), Vector3(0, -2.0, -0.2), m_horn)
+	if legacy_libra:
+		_build_legacy()
+	else:
+		_build_model()
 	mane = CPUParticles3D.new()
 	mane.amount = 20
 	mane.lifetime = 2.0
@@ -116,6 +98,101 @@ func _build() -> void:
 	tele.visible = false
 	add_child(tele)
 	tele.top_level = true
+
+
+## Eski ilkel parçalı Terazi (legacy_libra = true)
+func _build_legacy() -> void:
+	_part(vis, _cone(1.1, 0.4, 2.8), Vector3(0, 1.4, 0), m_jade)
+	_part(vis, _sph(0.6), Vector3(0, 3.1, 0), m_body, Vector3(1.1, 1.1, 0.8))
+	head = Node3D.new()
+	head.position = Vector3(0, 4.0, 0)
+	vis.add_child(head)
+	_part(head, _sph(0.36), Vector3.ZERO, m_horn)
+	_part(head, BoxMesh.new(), Vector3(0, 0.0, -0.3), m_body, Vector3(0.5, 0.12, 0.05))
+	for s in [-1.0, 1.0]:
+		_part(head, _sph(0.06), Vector3(s * 0.12, 0.08, -0.32), m_eye)
+	for i in 5:
+		var a := -0.8 + float(i) * 0.4
+		var sp := _part(head, _cone(0.06, 0.0, 0.4), Vector3(sin(a) * 0.3, 0.4, cos(a) * 0.08), m_body)
+		sp.rotation.z = -a * 0.5
+	# dev terazi: yatay kol ve iki kefe
+	_beam = Node3D.new()
+	_beam.position = Vector3(0, 5.0, 0.2)
+	vis.add_child(_beam)
+	_part(_beam, _cone(0.08, 0.08, 1.4), Vector3(0, -0.7, 0), m_body)
+	var bar := _part(_beam, _cone(0.07, 0.07, 4.4), Vector3.ZERO, m_body)
+	bar.rotation.z = PI * 0.5
+	for s in [-1.0, 1.0]:
+		var pan := Node3D.new()
+		pan.position = Vector3(s * 2.2, 0, 0)
+		_beam.add_child(pan)
+		_part(pan, _cone(0.02, 0.02, 1.2), Vector3(0, -0.6, 0), m_body)
+		_part(pan, _sph(0.55), Vector3(0, -1.25, 0), m_jade if s < 0 else _m(ROSE, 0.3), Vector3(1.0, 0.35, 1.0))
+		_pans.append(pan)
+	arm_l = _sleeve(-1.0)
+	arm_r = _sleeve(1.0)
+	_part(arm_r, _cone(0.05, 0.03, 2.4), Vector3(0, -2.0, -0.2), m_horn)
+
+
+## Dengenin Hakemi: dokulu cüppe ve iri baş, göz bağı; geniş yeşim yenler, sağ elde kılıç; terazi kolu ve iki kefe ayrı.
+## Sol kefe yeşim, sağ kefe gül: hangi yarının ezileceğini anlatan renkler eskisi gibi.
+func _build_model() -> void:
+	m_body.albedo_color = Color(0.8, 0.8, 0.78)   # iç elbise parlamasın
+	m_body.metallic = 0.0
+	m_body.roughness = 0.7
+	m_jade.albedo_color = Color(0.13, 0.4, 0.33)
+	if m_jade.emission_enabled:
+		m_jade.emission_energy_multiplier = 0.08
+	var robe_o := _m(Color(0.09, 0.3, 0.25), 0.75)
+	var robe_i := _m(Color(0.17, 0.44, 0.37), 0.7)
+	var blind := _m(Color(0.07, 0.07, 0.09), 0.8)
+	var gold := _m(Color(0.87, 0.7, 0.32), 0.3, 0.8)
+	var cream := _m(Color(0.92, 0.89, 0.82), 0.7)
+	var skin := _m(Color(0.88, 0.74, 0.63), 0.6)
+	var leather := _m(Color(0.27, 0.18, 0.14), 0.7)
+	var cloth := _m(Color(0.97, 0.96, 0.93), 0.8)
+	var jade_gem := _m(JADE, 0.2)
+	jade_gem.emission_enabled = true
+	jade_gem.emission = JADE
+	jade_gem.emission_energy_multiplier = 1.0
+	var rose_gem := _m(ROSE, 0.2)
+	rose_gem.emission_enabled = true
+	rose_gem.emission = ROSE
+	rose_gem.emission_energy_multiplier = 1.0
+	for i in 2:
+		var pm := _m(Color(0.87, 0.7, 0.32), 0.3, 0.8)
+		pm.emission_enabled = true
+		pm.emission = Color(1.0, 0.8, 0.35)
+		pm.emission_energy_multiplier = 0.0
+		_pan_mats.append(pm)
+	_kv_mats = [gold, cream, skin, m_jade, cloth, robe_o, robe_i]
+	for mm in [m_body, gold, m_jade, cream] + _pan_mats:
+		mm.rim_enabled = true
+		mm.rim = 0.3
+		mm.rim_tint = 0.3
+	for mm in [gold, cream, skin, cloth, robe_o, robe_i]:
+		mm.emission_enabled = true
+		mm.emission = FLASH
+		mm.emission_energy_multiplier = 0.0
+	var by_name := {"JudgeSkin": m_body, "Jade": m_jade, "Cream": cream, "Skin": skin, "Gold": gold, "PanL": _pan_mats[0],
+		"PanR": _pan_mats[1], "JadeGem": jade_gem, "RoseGem": rose_gem, "Steel": m_horn, "Leather": leather, "Cloth": cloth, "Ember": m_eye,
+		"RobeOuter": robe_o, "RobeInner": robe_i, "Blind": blind}
+	var fig: Node3D = JUDGE_MODEL.instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "JudgeSkin" and m_body.albedo_texture == null and sm is BaseMaterial3D:
+				m_body.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	_beam = fig.get_node("Beam")
+	_pans = [_beam.get_node("PanL"), _beam.get_node("PanR")]
 
 
 func _sleeve(side: float) -> Node3D:
@@ -401,3 +478,16 @@ func _animate(delta: float) -> void:
 	m_eye.emission_energy_multiplier = glow
 	m_body.emission = Color(0.4, 0.25, 0.1).lerp(Color(1.0, 1.0, 1.0), _flash)
 	m_body.emission_energy_multiplier = 0.2 + _flash * 3.0
+	if not legacy_libra:
+		m_body.emission_energy_multiplier = 0.05 + _flash * 1.8
+		for mm in _kv_mats:
+			if mm != m_jade:
+				mm.emission_energy_multiplier = _flash * 0.9
+		# 2. evreden kefeler ayrışır: aşağıdaki (ağır) kefe kararır, yukarıdaki altınla parlar (iki oyunculu kopyada evre set ile gelir)
+		var p2 := phase >= 2
+		var low_i := 0 if (_pans[0] as Node3D).global_position.y < (_pans[1] as Node3D).global_position.y - 0.02 else (1 if (_pans[1] as Node3D).global_position.y < (_pans[0] as Node3D).global_position.y - 0.02 else -1)
+		for i in 2:
+			var pm: StandardMaterial3D = _pan_mats[i]
+			var dark := p2 and (low_i == i or (low_i == -1 and i == 0))
+			pm.albedo_color = pm.albedo_color.lerp(Color(0.16, 0.13, 0.12) if dark else Color(0.87, 0.7, 0.32), minf(4.0 * delta, 1.0))
+			pm.emission_energy_multiplier = lerpf(pm.emission_energy_multiplier, (1.6 if p2 and not dark else 0.0) + _flash * 0.9, minf(4.0 * delta, 1.0))

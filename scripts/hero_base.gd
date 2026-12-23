@@ -11,10 +11,13 @@ signal hp_changed(hp: float, max_hp: float)
 signal hurt
 signal died
 signal parried
-signal dodged(parryable: bool)   # atılma dokunulmazlığı sırasında gelen saldırı boşa çıktı (öğretici)
+signal dodged(parryable: bool)
+signal swung(aim: Vector3, rng: float, half_arc: float)   # Adım 18: sönük yıldız vuruşu duyar (düşman listesine girmez)   # atılma dokunulmazlığı sırasında gelen saldırı boşa çıktı (öğretici)
 
 const Weapons = preload("res://scripts/celestial_weapons.gd")
 const SlashFx = preload("res://scripts/slash_fx.gd")
+const Evo = preload("res://scripts/evolutions.gd")
+const Conj = preload("res://scripts/conjunctions.gd")
 const Skills = preload("res://scripts/star_skills.gd")
 const Kits = preload("res://scripts/weapon_kits.gd")
 const Stats = preload("res://scripts/hero_stats.gd")
@@ -59,6 +62,7 @@ var _combo_i := 0
 var _combo_reset := 0.0
 var _queued := ""
 var _parry_t := 0.0
+var ev_speed := 1.0   # Adım 18, Merkür Rüzgârı: hareket çarpanı (saldırı hazırlık süreleri değişmez)
 var _parry_cd := 0.0
 var _invuln := 0.0
 var _slow_t := 0.0      # Diken Çalısı: yavaşlatma süresi
@@ -81,6 +85,9 @@ var _leap_from := Vector3.ZERO
 var _leap_to := Vector3.ZERO
 var _leap_h := 0.0
 var _empowered := false
+var _cj := false          # Adım 19: kavuşum/karşıtlık davranışı var mı (conjunctions.gd)
+var _cj_crit := false     # son hasar hesabı kritik miydi (Tutulma, Kraliyet Talihi)
+var _cj_fin := false      # çözülen vuruş bitirici mi (Süpernova)
 var _dash_hits: Array = []
 var _crit_buff_t := 0.0     # Tutulma: her vuruş kritik
 var _charge_t := 0.0        # Günberi Hücumu: mızrakla ileri atılış
@@ -106,6 +113,7 @@ var _hb_t := 0.0                 # düşük can kalp atışı
 
 var blade_pivot: Node3D
 var sword: Node3D
+var evo := ""   # Adım 19: bu yolculuğun silah evrimi (evolutions.gd; run_boons'taki "evo_*")
 var _hit_this_swing: Array = []
 # ---- silah ustalıkları (weapon_boons.gd)
 var wb: Dictionary = {}
@@ -146,9 +154,10 @@ func equip(id: String) -> void:
 		skill_cd[i] = 0.0
 	if sword != null and is_instance_valid(sword):
 		sword.queue_free()
-	sword = Weapons.build(weapon_id, _col)
+	sword = Weapons.build(weapon_id, _col if evo == "" else Evo.get_evo(evo)["col"])
 	sword.position = Vector3(0, 0, -0.18)
 	blade_pivot.add_child(sword)
+	Evo.decorate(sword, evo)
 	state = "free"
 	_combo_i = 0
 	_idle_pose(1.0)
@@ -179,6 +188,13 @@ func _compute_stats() -> void:
 	GameData.hero_el = String(el[0])
 	GameData.hero_el_n = int(el[1])
 	wb = WBoons.effects(GameData.run_boons, weapon_id)
+	Conj.refresh(self, GameData.run_boons)
+	_cj = Conj.any(self)
+	var ne: String = Evo.current_for(GameData.run_boons, weapon_id)
+	if ne != evo:
+		evo = ne
+		if sword != null and is_instance_valid(sword):
+			Evo.rebuild.call_deferred(self)
 	if wb.has("atk_rapid"):
 		st["atk_speed"] = float(st["atk_speed"]) + 40.0
 		st["combo_dmg"] = float(st["combo_dmg"]) - 15.0
@@ -446,6 +462,10 @@ func _physics_process(delta: float) -> void:
 		_remote_tick(delta)
 		return
 	_poll_pad()
+	if evo != "":
+		Evo.tick(self, delta)
+	if _cj:
+		Conj.tick(self, delta)
 	_ls_budget = minf(_ls_budget + max_hp * 0.03 * delta, max_hp * 0.03)
 	_t += delta
 	dash_cd -= delta
@@ -511,7 +531,7 @@ func _physics_process(delta: float) -> void:
 		_pad_skill_tick(delta)
 		_read_actions(move)
 
-	var spd_now := SPEED * (1.0 + float(st["move_speed"]) / 100.0) * (SPRINT_MULT if sprinting else 1.0)
+	var spd_now := SPEED * ev_speed * (1.0 + float(st["move_speed"]) / 100.0) * (SPRINT_MULT if sprinting else 1.0)
 	if _poison_t > 0.0 and not dead:
 		_poison_t -= delta
 		_poison_acc += _poison_dps * delta
@@ -659,6 +679,10 @@ func _read_actions(move: Vector3) -> void:
 			_queued = "heavy"
 
 
+func _cj_dash_end() -> void:
+	Conj.on_dash_end(self)
+
+
 ## Karşı vuruş penceresi açık mı (başarılı parry'den sonra)
 func counter_ready() -> bool:
 	return _counter_until > 0.0 and Fx.unscaled_t <= _counter_until
@@ -672,6 +696,9 @@ func _start_move(kind: String) -> void:
 
 
 func _start_dash(dir: Vector3) -> void:
+	if _cj:
+		Conj.on_dash_start(self)
+		get_tree().create_timer(DASH_TIME + 0.02).timeout.connect(_cj_dash_end)
 	_asp_dash_t = DASH_TIME + 1.5
 	state = "free"
 	_queued = ""
@@ -689,6 +716,8 @@ func _start_dash(dir: Vector3) -> void:
 	_dash_from = global_position
 	if wb.has("ds_trail"):
 		get_tree().create_timer(DASH_TIME + 0.02).timeout.connect(_dash_trail)
+	if evo != "":
+		Evo.on_dash(self)
 	_invuln = maxf(_invuln, DASH_TIME + 0.08)
 	_dash_if = DASH_TIME + 0.08
 	last_dash_t = Time.get_ticks_msec() / 1000.0
@@ -754,7 +783,7 @@ func touch_dash(p: Vector3) -> void:
 # ---------------------------------------------------------------- saldırı
 
 func _speed_k() -> float:
-	return 1.0 / (1.0 + float(st["atk_speed"]) / 100.0)
+	return 1.0 / (1.0 + (float(st["atk_speed"]) + (Conj.atk_speed_bonus(self) if _cj else 0.0)) / 100.0)
 
 
 ## Şu anki saldırı ağır ailesinden mi (ağır, atılma+ağır, kombo ağırı)
@@ -883,6 +912,8 @@ func _advance_combo() -> void:
 ## Hasar hesabı: temel × hasar bonusları × kritik. Dönüş: [hasar, kritik mi]
 func calc_damage(base: float, kind_bonus := 0.0, extra_mult := 1.0) -> Array:
 	var m := (1.0 + (float(st["damage"]) + kind_bonus) / 100.0) * extra_mult
+	if _cj:
+		m *= Conj.dmg_mult(self)
 	if bool(st["death_door"]) and hp < max_hp * 0.3:
 		m += 0.3
 	if bool(st["warrior"]) and hp > max_hp * 0.8:
@@ -892,7 +923,8 @@ func calc_damage(base: float, kind_bonus := 0.0, extra_mult := 1.0) -> Array:
 	if _empowered:
 		m *= 2.0
 		_empowered = false
-	var crit: bool = _crit_force or _crit_buff_t > 0.0 or randf() * 100.0 < 5.0 + float(st["crit_chance"])
+	var crit: bool = _crit_force or _crit_buff_t > 0.0 or randf() * 100.0 < 5.0 + float(st["crit_chance"]) + (Conj.crit_bonus(self) if _cj else 0.0)
+	_cj_crit = crit
 	if crit:
 		m *= 1.5 + float(st["crit_dmg"]) / 100.0
 	if _first_strike and bool(st["first_strike"]):
@@ -920,6 +952,7 @@ func _do_hit() -> void:
 		_heavy_pull()
 	if heavy and wb.has("hv_shock"):
 		_heavy_shock(bonus)
+	swung.emit(aim, 14.0 if bool(kit.get("ranged", false)) else rng, 0.2 if bool(kit.get("ranged", false)) else half_arc)
 	if bool(kit.get("ranged", false)):
 		_fire_arrows(bonus, finisher, heavy, xm)
 		_crit_force = false
@@ -942,6 +975,7 @@ func _do_hit() -> void:
 		kbm = 1.15
 	var hits := 0
 	var any_crit := false
+	_cj_fin = finisher
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not is_instance_valid(e) or e.dead or _hit_this_swing.has(e):
 			continue
@@ -954,7 +988,7 @@ func _do_hit() -> void:
 			continue
 		_hit_this_swing.append(e)
 		var dir := to.normalized() if dist > 0.1 else aim
-		var res: Array = calc_damage(float(_atk["dmg"]), bonus, xm * _exec_mult(e, heavy))
+		var res: Array = calc_damage(float(_atk["dmg"]), bonus, xm * _exec_mult(e, heavy) * (Evo.reach_mult(self, dist, rng) if evo != "" else 1.0))
 		var dmg: float = res[0]
 		if bool(res[1]):
 			any_crit = true
@@ -968,6 +1002,9 @@ func _do_hit() -> void:
 		_after_hit(dmg, e, heavy)
 		hits += 1
 	_crit_force = false
+	_cj_fin = false
+	if evo != "":
+		Evo.on_strike(self, finisher, heavy, kind, bonus, xm, rng, half_arc)
 	if finisher and not heavy and kind == "combo" and wb.has("atk_wave"):
 		_finisher_wave(bonus)
 	if hits > 0:
@@ -982,25 +1019,25 @@ func _hit_weight(kind: String, heavy: bool, finisher: bool, crit: bool) -> void:
 	var J = load("res://scripts/juice.gd")
 	if kind == "combo_heavy":
 		Fx.hitstop(0.17)
-		Fx.shake(0.55)
+		Fx.shake_dir(0.55, aim)
 		J.zoom_punch(3.6, 0.32)
 		Sfx.play("finisher", -4.0, 0.04, 0, _swing_pitch() * 0.85)
 	elif heavy:
 		Fx.hitstop(0.15)
-		Fx.shake(0.5)
+		Fx.shake_dir(0.5, aim)
 		J.zoom_punch(3.0, 0.3)
 		Sfx.play("finisher", -5.0, 0.04, 0, _swing_pitch() * 0.95)
 	elif finisher:
 		Fx.hitstop(0.13)
-		Fx.shake(0.42)
+		Fx.shake_dir(0.42, aim)
 		J.zoom_punch(2.4, 0.24)
 		Sfx.play("finisher", -7.0, 0.05, 0, _swing_pitch() * 1.1)
 	elif crit:
 		Fx.hitstop(0.1)
-		Fx.shake(0.32)
+		Fx.shake_dir(0.32, aim)
 	else:
 		Fx.hitstop(0.065)
-		Fx.shake(0.24)
+		Fx.shake_dir(0.24, aim)
 
 
 ## Ek hamlelerin kendi görsel izleri
@@ -1132,6 +1169,10 @@ func _fire_arrows(bonus: float, finisher: bool, heavy: bool, xm := 1.0) -> void:
 
 
 ## Okların düşmana değmesi (can çalma, yanma vb. lütuf/yıldız etkileri)
+func arrow_mult(e) -> float:
+	return Evo.arrow_mult(self, e) if evo != "" else 1.0
+
+
 func on_ranged_hit(dmg: float, e) -> void:
 	if bool(st["burn"]) and not e.dead and e.has_method("apply_burn"):
 		e.apply_burn(5.0 * (1.0 + float(st["damage"]) / 100.0), 3.0)
@@ -1146,9 +1187,13 @@ func _on_dealt(dmg: float, e) -> void:
 		dmg = float(e.last_dealt)
 	if dmg > 0.0:
 		_bump_combo()
+	if _cj:
+		var c := _cj_crit
+		_cj_crit = false
+		Conj.on_dealt(self, dmg, e, c, _cj_fin)
 	if float(st["lifesteal"]) > 0.0 and dmg > 0.0:
 		# can çalma tavanı: saniyede en fazla canın %3'ü (çok vuruşlu saldırılarla ölümsüz olmayı önler)
-		var gain := minf(dmg * float(st["lifesteal"]) / 100.0, _ls_budget)
+		var gain := minf(dmg * float(st["lifesteal"]) / 100.0 * (Conj.ls_mult(self) if _cj else 1.0), _ls_budget)
 		if gain > 0.0:
 			_ls_budget -= gain
 			heal(gain)
@@ -1307,6 +1352,12 @@ func _use_skill(i: int) -> void:
 				sk[key] = float(sk[key]) * 1.4
 		if sk.has("count"):
 			sk["count"] = int(sk["count"]) + 3
+	if _cj and not _echoing and Conj.on_skill(self):
+		# Umut ve Sınır: art arda üçüncü yetenek büyür
+		sk = sk.duplicate()
+		for key in ["radius", "width"]:
+			if sk.has(key):
+				sk[key] = float(sk[key]) * float(Conj.K["hope_big"])
 	if not _echoing:
 		last_atk_kind = "skill"
 		skill_cd[i] = SKILL_CD[i] * (1.0 - clampf(float(st.get("sk_cdr", 0.0)), 0.0, 60.0) / 100.0)
@@ -1536,12 +1587,19 @@ func _leap_step(k: float) -> void:
 
 # ---------------------------------------------------------------- silah duruşu
 
+var lowered := false   # Adım 20 düzeltme: gizli finalde bırakma anı; silah indirilir (ucu yere)
+var _low_k := 0.0
+
+
 func _idle_pose(w: float) -> void:
-	blade_pivot.rotation.y = lerp_angle(blade_pivot.rotation.y, -0.5, w)
-	sword.rotation.x = lerpf(sword.rotation.x, -PI * 0.5 + 1.15, w)
+	_low_k = move_toward(_low_k, 1.0 if lowered else 0.0, 0.03)
+	blade_pivot.rotation.y = lerp_angle(blade_pivot.rotation.y, lerpf(-0.5, -0.15, _low_k), w)
+	sword.rotation.x = lerpf(sword.rotation.x, lerpf(-PI * 0.5 + 1.15, 2.35, _low_k), w)
 
 
 var _deflect := 0.0
+var parry_style := ""
+var _parry_from := Vector3.ZERO   # son savuşturulan vuruşun geldiği yön   # Adım 18 düzeltme: "moon" = Dolunay olayı; beyaz halka ve ışık yerine hilal dalgası (hidden_play)
 var _fall_tween: Tween
 var _rise_time := 0.0
 var _saved_pose: Dictionary = {}
@@ -1698,8 +1756,12 @@ func take_damage(amount: float, from_dir: Vector3, parryable := true) -> String:
 	if _invuln > 0.0 or dash_t > 0.0:
 		if _dash_if > 0.0 or dash_t > 0.0:
 			dodged.emit(parryable)
+			if _cj:
+				Conj.on_dodge(self)
 		return "miss"
 	if randf() * 100.0 < float(st["dodge"]):
+		if _cj:
+			Conj.on_dodge(self)
 		Sfx.play("dash", -12.0, 0.0, 0, 1.8)
 		_invuln = 0.2
 		return "miss"
@@ -1714,6 +1776,8 @@ func take_damage(amount: float, from_dir: Vector3, parryable := true) -> String:
 		var absorbed := minf(shield, dmg)
 		shield -= absorbed
 		dmg -= absorbed
+		if _cj and shield <= 0.0 and absorbed > 0.0:
+			Conj.on_shield_break(self)
 	hp = maxf(hp - dmg, 0.0)
 	combo_count = 0      # hasar alınca kombo sayacı sıfırlanır
 	combo_t = 0.0
@@ -1768,10 +1832,12 @@ func _on_parry(from_dir: Vector3) -> void:
 	if bool(st["parry_empower"]):
 		_empowered = true
 	var p := global_position + Vector3(0, 1.1, 0) - from_dir.normalized() * 0.6
-	Fx.flash_light(p, Color(1.0, 0.9, 0.6), 6.0, 6.0, 0.25)
-	var ring := SlashFx.make(0.0, TAU, 0.2, 1.6, Color(1.0, 0.95, 0.75))
-	get_parent().add_child(ring)
-	ring.global_transform = Transform3D(Basis.IDENTITY, p)
+	if parry_style != "moon":
+		Fx.flash_light(p, Color(1.0, 0.9, 0.6), 6.0, 6.0, 0.25)
+		var ring := SlashFx.make(0.0, TAU, 0.2, 1.6, Color(1.0, 0.95, 0.75))
+		get_parent().add_child(ring)
+		ring.global_transform = Transform3D(Basis.IDENTITY, p)
+	_parry_from = from_dir
 	parried.emit()
 
 
@@ -1869,6 +1935,8 @@ func _exec_mult(e, heavy: bool) -> float:
 
 ## Her isabetten sonra: zincir sıçrama, yanma, peş peşe vuruş sayacı
 func _after_hit(dmg: float, e, heavy: bool) -> void:
+	if evo != "":
+		Evo.on_hit(self, e, dmg, heavy)
 	if heavy and _asp("taurus") > 0.0:
 		shield = minf(shield + _asp("taurus"), max_hp * 0.5)
 	if _asp("gemini") > 0.0:

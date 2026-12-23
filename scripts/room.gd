@@ -83,5 +83,5 @@ func _finale() -> void:
     hud.hide()
 
 func _ready() -> void:
-    add_child(preload("res://scripts/cues.gd").new())
+    add_child((preload("res://scripts/cues_legacy.gd") if GameData.legacy_cues else preload("res://scripts/cues.gd")).new())
     super._ready()

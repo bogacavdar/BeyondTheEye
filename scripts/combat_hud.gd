@@ -34,7 +34,7 @@ func _fit_name(s: String, width: int) -> Array:
 
 func _centered(s: String, c: Vector2, fs: int, color: Color) -> void:
     var at := c+Vector2(-_width(s,fs)*0.5,(_body.get_ascent(fs)-_body.get_descent(fs))*0.5)
-    draw_string(_body,at.round(),s,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,color)
+    _cv.draw_string(_body,at.round(),s,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,color)
 
 func _draw_slots() -> void:
     var pad: bool = GameData.input_mode=="pad"
@@ -43,14 +43,14 @@ func _draw_slots() -> void:
     var top := size.y-168.0
     var left := size.x*0.5-3*pitch
     var bar := Rect2(left,top,pitch*6,152)
-    draw_rect(bar,Color(DARK,0.94))
-    draw_rect(bar,Color(UI.GOLD,0.65),false,2.0)
+    _cv.draw_rect(bar,Color(DARK,0.94))
+    _cv.draw_rect(bar,Color(UI.GOLD,0.65),false,2.0)
     for i in 6:
         var x := left+pitch*(i+0.5)
         var slot := Rect2(left+pitch*i,top,pitch,152)
         if i>0:
             var edge := Vector2(slot.position.x,top+15)
-            draw_line(edge,edge+Vector2(0,122),Color(UI.GOLD,0.62 if i==3 else 0.23),2)
+            _cv.draw_line(edge,edge+Vector2(0,122),Color(UI.GOLD,0.62 if i==3 else 0.23),2)
         var label: String
         var icon: String
         var fraction: float
@@ -72,27 +72,27 @@ func _draw_slots() -> void:
         var ink := UI.GOLD if ready_now else Color("a4acc7")
         if tut_slots.has(i):
             var pulse := 0.5+0.5*sin(_t*6.0)
-            draw_rect(slot.grow(-2),Color(UI.GOLD,0.1+0.1*pulse))
-            draw_rect(slot.grow(-3),Color(UI.GOLD,0.65+0.35*pulse),false,3)
+            _cv.draw_rect(slot.grow(-2),Color(UI.GOLD,0.1+0.1*pulse))
+            _cv.draw_rect(slot.grow(-3),Color(UI.GOLD,0.65+0.35*pulse),false,3)
         var key: String = keys[i] if pad or i==5 else tr(keys[i])
         var key_size := 24
         while _width(key,key_size)>pitch-116 and key_size>14: key_size-=1
         var kw := maxf(54,_width(key,key_size)+18)
         var c := Vector2(x-kw/2-8,top+48)
         var kc := Vector2(x+40,top+48)
-        draw_circle(c,34,Color("111938"),true,-1,true)
+        _cv.draw_circle(c,34,Color("111938"),true,-1,true)
         _icon(icon,c,19,ink)
-        draw_arc(c,34,0,TAU,64,Color(ink,0.22),2.5,true)
+        _cv.draw_arc(c,34,0,TAU,64,Color(ink,0.22),2.5,true)
         if fraction<1.0:
-            draw_arc(c,34,-PI/2,-PI/2+TAU*(1.0-fraction),64,UI.GOLD,3,true)
+            _cv.draw_arc(c,34,-PI/2,-PI/2+TAU*(1.0-fraction),64,UI.GOLD,3,true)
         if i==4 and hero.dash_max>1:
             for k in hero.dash_max:
                 var dot:=c+Vector2((k-(hero.dash_max-1)*0.5)*13,24)
-                draw_circle(dot,4,UI.GOLD if k<hero.dash_charges else DARK,true,-1,true)
-                draw_circle(dot,4,UI.GOLD,false,1,true)
+                _cv.draw_circle(dot,4,UI.GOLD if k<hero.dash_charges else DARK,true,-1,true)
+                _cv.draw_circle(dot,4,UI.GOLD,false,1,true)
         var badge:=Rect2(kc-Vector2(kw/2,20),Vector2(kw,40))
-        draw_rect(badge,Color("1c294b"))
-        draw_rect(badge,Color(ink,0.83),false,1.6)
+        _cv.draw_rect(badge,Color("1c294b"))
+        _cv.draw_rect(badge,Color(ink,0.83),false,1.6)
         _centered(key,kc,key_size,LIGHT)
         var fit:=_fit_name(label,int(pitch-14))
         var lines: Array=fit[0]
@@ -108,6 +108,13 @@ func _draw() -> void:
     super._draw()
     _t = clock_before
 
+func _draw_low(layer: CanvasItem) -> void:
+    var clock_before := _t
+    if not prompt.is_empty() and _t < 15.0:
+        _t += TAU*3.0
+    super._draw_low(layer)
+    _t = clock_before
+
 func _text_keys(s: String, pos: Vector2, fsize: int, col: Color, keys: Array) -> void:
     if fsize!=16:
         super._text_keys(s,pos,fsize,col,keys)
@@ -121,7 +128,7 @@ func _text_keys(s: String, pos: Vector2, fsize: int, col: Color, keys: Array) ->
     while _width(s,fs)>size.x-80 and fs>14: fs-=1
     var w:=_width(s,fs)+42
     var c:=Vector2(pos.x,size.y-202)
-    draw_rect(Rect2(c-Vector2(w/2,22),Vector2(w,44)),Color(DARK,col.a))
+    _cv.draw_rect(Rect2(c-Vector2(w/2,22),Vector2(w,44)),Color(DARK,col.a))
     _centered(s,c,fs,Color(LIGHT,minf(1.0,col.a/0.85)))
 
 func _text(s: String, pos: Vector2, fsize: int, col: Color, center:=true, f: Font=null, key_name:=false) -> void:
@@ -138,7 +145,7 @@ func _text(s: String, pos: Vector2, fsize: int, col: Color, center:=true, f: Fon
             return
         if fsize==16 and not center and pos.x>size.x*0.65 and pos.y==86:
             var w:=_width(s,20)
-            draw_rect(Rect2(size.x-52-w,pos.y-23,w+24,30),Color(DARK,0.96))
+            _cv.draw_rect(Rect2(size.x-52-w,pos.y-23,w+24,30),Color(DARK,0.96))
             super._text(s,Vector2(size.x-40,pos.y)-Vector2(w,0),20,col,false,_body)
             return
         if center and (s==tr("REWARD") or (pos.y==74 and pos.x==size.x*0.5)):

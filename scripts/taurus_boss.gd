@@ -19,6 +19,13 @@ var _held: MeshInstance3D
 var _pleiades: Node3D
 var m_hoof: StandardMaterial3D
 var _roses_spawned := false
+## Sarsılmaz modeli (art/pipeline/grup3/taurus.py, grup 3): Hunyuan3D taş derili, yosunlu dev boğa; fildişi boynuzlar,
+## sarmal güllerden taç (Roses), 2. evreden güller büzülür, yerinde kızıl dikenler (Thorns) büyür. Sağ göz büyük kızıl
+## Aldebaran. Eski ilkel model: legacy_taurus = true.
+const TAURUS_MODEL := preload("res://assets/models3d/taurus_boss.glb")
+var legacy_taurus := false
+var _roses: Node3D
+var _thorns: Node3D
 
 
 func _init() -> void:
@@ -61,6 +68,15 @@ func _build() -> void:
 	vis = Node3D.new()
 	vis.scale = Vector3.ONE * 1.25
 	body_root.add_child(vis)
+	if legacy_taurus:
+		_build_legacy(moss, gold, petal)
+	else:
+		_build_model(petal)
+	_build_rest()
+
+
+## Eski ilkel parçalı boğa (legacy_taurus = true)
+func _build_legacy(moss: Material, gold: Material, petal: Material) -> void:
 	# gövde: geniş göğüs, kambur, yosunlu sırt
 	_part(vis, _sph(1.0), Vector3(0, 1.75, 0.2), m_body, Vector3(1.05, 0.95, 1.6))
 	_part(vis, _sph(0.85), Vector3(0, 2.15, -0.55), m_body, Vector3(1.15, 1.1, 1.0))   # kambur
@@ -108,6 +124,73 @@ func _build() -> void:
 	for i in 14:
 		var a := TAU * float(i) / 14.0
 		_part(vis, _sph(0.13), Vector3(cos(a) * 0.85, 1.85 + sin(a) * 0.75, -1.05), petal)
+
+
+func _build_model(petal: StandardMaterial3D) -> void:
+	m_body.albedo_color = Color.WHITE
+	m_body.roughness = 0.9
+	m_body.rim_enabled = true
+	m_body.rim = 0.2
+	m_body.rim_tint = 0.4
+	m_horn.albedo_color = Color.WHITE
+	var deep := _m(Color(0.85, 0.3, 0.5), 0.6)
+	deep.emission_enabled = true
+	deep.emission = Color(0.9, 0.3, 0.5)
+	deep.emission_energy_multiplier = 0.3
+	var leaf := _m(Color(0.22, 0.48, 0.18), 0.8)
+	var thorn := _m(Color(0.55, 0.06, 0.08), 0.35)
+	thorn.emission_enabled = true
+	thorn.emission = Color(1.0, 0.12, 0.1)
+	thorn.emission_energy_multiplier = 0.6
+	var dim := m_eye.duplicate() as StandardMaterial3D
+	dim.emission_energy_multiplier = 1.5
+	var gold := _m(Color(0.95, 0.78, 0.38), 0.3, 0.9)
+	var by_name := {"BullSkin": m_body, "Horn": m_horn, "Rose": petal, "RoseDeep": deep, "Leaf": leaf, "Thorn": thorn,
+		"Ember": m_eye, "EmberDim": dim, "Gold": gold, "Lid": _m(Color(0.1, 0.1, 0.09), 0.8)}
+	var fig: Node3D = TAURUS_MODEL.instantiate()
+	fig.name = "Figure"
+	fig.scale = Vector3.ONE / 1.25   # model metre ölçüsünde; vis 1.25
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "BullSkin" and m_body.albedo_texture == null and sm is BaseMaterial3D:
+				m_body.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+				m_horn.albedo_texture = m_body.albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+			if key == "Ember":
+				_eye_light(mi, i)
+	head = fig.get_node("Head")
+	_roses = head.get_node("Roses")
+	_thorns = head.get_node("Thorns")
+	_thorns.scale = Vector3.ONE * 0.01
+
+
+## 4. grup: Aldebaran gözü ışının habercisi; oyun kamerasından seçilsin diye gözün önünde küçük kızıl ışık,
+## göz parlaklığı model halinde katlı (_eye_k). Yalnız görsel.
+var _eye_k := 1.0
+func _eye_light(mi: MeshInstance3D, si: int) -> void:
+	var vs: PackedVector3Array = mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]
+	var c := Vector3.ZERO
+	var zmin := 99.0
+	for v in vs:
+		c += v
+		zmin = minf(zmin, v.z)
+	c /= maxf(float(vs.size()), 1.0)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.15, 0.08)
+	l.light_energy = 2.5
+	l.omni_range = 1.6
+	l.shadow_enabled = false
+	l.position = Vector3(c.x, c.y, zmin - 0.35)
+	mi.add_child(l)
+	_eye_k = 2.0
+	m_eye.albedo_color = Color(0.6, 0.04, 0.02)
+
+
+func _build_rest() -> void:
 	# omzunun üstünde dönen Ülker (yedi yıldız)
 	_pleiades = Node3D.new()
 	_pleiades.position = Vector3(0, 3.6, -0.4)
@@ -497,11 +580,18 @@ func _animate(delta: float) -> void:
 			glow = 1.5
 	vis.rotation.x = lerpf(vis.rotation.x, pitch, minf(10.0 * delta, 1.0))
 	vis.position.y = lerpf(vis.position.y, lift, minf(10.0 * delta, 1.0))
-	head.rotation.x = lerpf(head.rotation.x, head_x, minf(10.0 * delta, 1.0))
-	m_eye.emission_energy_multiplier = lerpf(m_eye.emission_energy_multiplier, glow, minf(8.0 * delta, 1.0))
+	head.rotation.x = lerpf(head.rotation.x, head_x * (1.0 if legacy_taurus else 0.75), minf(10.0 * delta, 1.0))
+	m_eye.emission_energy_multiplier = lerpf(m_eye.emission_energy_multiplier, glow * _eye_k, minf(8.0 * delta, 1.0))
 	m_body.emission = Color(0.25, 0.55, 0.15).lerp(Color(1.0, 0.95, 0.85), _flash)
 	m_body.emission_energy_multiplier = 0.3 + _flash * 3.0 + (0.4 if _burn_t > 0.0 else 0.0)
 	_pleiades.rotation.y += delta * (0.8 + float(phase) * 0.4)
+	if not legacy_taurus:
+		m_body.emission_energy_multiplier = 0.05 + _flash * 1.8 + (0.4 if _burn_t > 0.0 else 0.0)
+		# 2. evreden pembe güller büzülür, yerlerinde kızıl dikenler büyür (iki oyunculu kopyada evre eşlenir)
+		var thorny := phase >= 2
+		var k := minf(2.5 * delta, 1.0)
+		_roses.scale = _roses.scale.lerp(Vector3.ONE * (0.01 if thorny else 1.0), k)
+		_thorns.scale = _thorns.scale.lerp(Vector3.ONE * (1.0 if thorny else 0.01), k)
 
 
 # ================================================================ saldırı düğümleri

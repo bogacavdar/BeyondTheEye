@@ -16,6 +16,15 @@ const EnemyScript = preload("res://scripts/enemy.gd")
 const SLAM := {"windup": 0.6, "act": 0.16, "recover": 0.6, "dmg": 26.0, "reach": 3.6, "arc": 130.0}
 const SPARK := Color(0.65, 0.9, 1.0)
 const WATER := Color(0.4, 0.65, 1.0)
+## Fırtına Efendisi modeli (art/pipeline/kova/forge.py). Sınıfla birlikte yüklenir, boss anında takılma olmaz.
+const KOVA_MODEL := preload("res://assets/models3d/aquarius_boss.glb")
+const FLASH := Color(1.0, 0.91, 0.75)
+## true: eski ilkel parçalı Kova (legacy)
+var legacy_kova := false
+var m_crack: StandardMaterial3D
+var _kv_mats: Array = []      # vurulma parlaması alan gövde malzemeleri (m_body dışında)
+var _cracks: Node3D
+var _crack_fx: CPUParticles3D
 
 var m_robe: StandardMaterial3D
 var m_spark: StandardMaterial3D
@@ -49,6 +58,11 @@ func _build() -> void:
 	m_spark.emission = SPARK
 	m_spark.emission_energy_multiplier = 2.0
 	m_horn = m_spark
+	if not legacy_kova:
+		m_body = _m(Color(0.34, 0.15, 0.64), 0.55)
+		m_body.emission_enabled = true
+		m_body.emission = Color(0.55, 0.42, 1.0)
+		m_body.emission_energy_multiplier = 0.2
 	m_eye = StandardMaterial3D.new()
 	m_eye.albedo_color = Color.BLACK
 	m_eye.emission_enabled = true
@@ -61,6 +75,55 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.95
+	if legacy_kova:
+		_build_legacy(m_urn)
+	else:
+		_build_model()
+	# testiden akan yıldızlı su
+	mane = CPUParticles3D.new()
+	mane.amount = 40
+	mane.lifetime = 1.4
+	var em := SphereMesh.new()
+	em.radius = 0.07
+	em.height = 0.14
+	mane.mesh = em
+	mane.material_override = Fx.emissive(WATER, 2.5)
+	mane.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mane.emission_sphere_radius = 0.2
+	mane.direction = Vector3(1, 0.3, 0)
+	mane.initial_velocity_min = 1.0
+	mane.initial_velocity_max = 2.0
+	mane.gravity = Vector3(0, -6.0, 0)
+	if legacy_kova:
+		mane.position = Vector3(1.4, 5.0, 0.2)
+		vis.add_child(mane)
+	else:
+		# su testinin ağzından akar (ağız ekseni testinin yerel ekseninde)
+		mane.direction = Vector3(0.52, 0.85, 0.0)
+		mane.spread = 18.0
+		urn.get_node("Mouth").add_child(mane)
+	var l := OmniLight3D.new()
+	l.light_color = SPARK
+	l.light_energy = 1.8
+	l.omni_range = 7.0
+	l.position = Vector3(0, 4.0, -0.5)
+	vis.add_child(l)
+	tele = MeshInstance3D.new()
+	tele_mat = StandardMaterial3D.new()
+	tele_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tele_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	tele_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tele_mat.vertex_color_use_as_albedo = true
+	tele.material_override = tele_mat
+	tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tele.visible = false
+	add_child(tele)
+	tele.top_level = true
+
+
+## Eski ilkel parçalı Kova (legacy_kova = true)
+func _build_legacy(m_urn: StandardMaterial3D) -> void:
 	# havada süzülen cübbe (ayak yok, uçta kıvılcım)
 	_part(vis, _cone(0.25, 0.95, 2.4), Vector3(0, 2.0, 0), m_robe)
 	_part(vis, _sph(0.65), Vector3(0, 3.2, 0), m_body, Vector3(1.1, 0.9, 0.8))
@@ -96,41 +159,68 @@ func _build() -> void:
 		var a2 := TAU * float(k) / 6.0
 		_part(urn, _sph(0.05), Vector3(cos(a2) * 0.6, sin(a2) * 0.3, sin(a2) * 0.6), m_spark)
 	urn.rotation.z = -0.5
-	# testiden akan yıldızlı su
-	mane = CPUParticles3D.new()
-	mane.amount = 40
-	mane.lifetime = 1.4
-	var em := SphereMesh.new()
-	em.radius = 0.07
-	em.height = 0.14
-	mane.mesh = em
-	mane.material_override = Fx.emissive(WATER, 2.5)
-	mane.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	mane.emission_sphere_radius = 0.2
-	mane.direction = Vector3(1, 0.3, 0)
-	mane.initial_velocity_min = 1.0
-	mane.initial_velocity_max = 2.0
-	mane.gravity = Vector3(0, -6.0, 0)
-	mane.position = Vector3(1.4, 5.0, 0.2)
-	vis.add_child(mane)
-	var l := OmniLight3D.new()
-	l.light_color = SPARK
-	l.light_energy = 1.8
-	l.omni_range = 7.0
-	l.position = Vector3(0, 4.0, -0.5)
-	vis.add_child(l)
-	tele = MeshInstance3D.new()
-	tele_mat = StandardMaterial3D.new()
-	tele_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	tele_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	tele_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tele_mat.vertex_color_use_as_albedo = true
-	tele.material_override = tele_mat
-	tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tele.visible = false
-	add_child(tele)
-	tele.top_level = true
+
+
+## Fırtına Efendisi: gövde, baş, iki kol ve testi ayrı düğüm; ikinci evrede testi çatlar.
+func _build_model() -> void:
+	var m_steel := _m(Color(0.23, 0.25, 0.31), 0.35, 0.6)
+	var m_skin := _m(Color(0.36, 0.38, 0.46), 0.7)
+	var m_gold := _m(Color(0.78, 0.6, 0.3), 0.35, 0.7)
+	var m_beard := _m(Color(0.07, 0.07, 0.1), 0.8)
+	var m_water := _m(Color(0.05, 0.16, 0.36), 0.1)
+	m_water.emission_enabled = true
+	m_water.emission = WATER
+	m_water.emission_energy_multiplier = 0.6
+	m_crack = StandardMaterial3D.new()
+	m_crack.albedo_color = Color.BLACK
+	m_crack.emission_enabled = true
+	m_crack.emission = SPARK
+	m_crack.emission_energy_multiplier = 1.6
+	_kv_mats = [m_steel, m_skin, m_gold, m_beard]
+	m_spark.albedo_color = Color(0.3, 0.75, 1.0)
+	for mm in [m_body] + _kv_mats:
+		mm.rim_enabled = true       # koyu arenada silüet
+		mm.rim = 0.45
+		mm.rim_tint = 0.35
+	for mm in _kv_mats:
+		mm.emission_enabled = true
+		mm.emission = FLASH
+		mm.emission_energy_multiplier = 0.0
+	var by_name := {"Robe": m_body, "Steel": m_steel, "Skin": m_skin, "Gold": m_gold, "Beard": m_beard,
+		"Ember": m_eye, "Spark": m_spark, "Crack": m_crack, "Water": m_water}
+	var fig: Node3D = KOVA_MODEL.instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	urn = fig.get_node("Urn")
+	urn.rotation.z = -0.5
+	_cracks = urn.get_node("Cracks")
+	_cracks.visible = false
+	# çatlaklardan taşan küçük kıvılcımlar (ikinci evreden)
+	_crack_fx = CPUParticles3D.new()
+	_crack_fx.amount = 3
+	_crack_fx.lifetime = 0.35
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.05, 0.22, 0.05)
+	_crack_fx.mesh = bm
+	_crack_fx.material_override = Fx.emissive(SPARK, 2.0)
+	_crack_fx.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_crack_fx.emission_sphere_radius = 0.5
+	_crack_fx.spread = 180.0
+	_crack_fx.initial_velocity_min = 1.0
+	_crack_fx.initial_velocity_max = 2.0
+	_crack_fx.gravity = Vector3.ZERO
+	_crack_fx.position = Vector3(0.62, 0.36, 0.0)
+	_crack_fx.emitting = false
+	urn.add_child(_crack_fx)
 
 
 func _place_tele() -> void:
@@ -420,7 +510,24 @@ func _animate(delta: float) -> void:
 			tilt = 0.0
 			glow = 1.5
 	urn.rotation.z = lerpf(urn.rotation.z, tilt, minf(8.0 * delta, 1.0))
-	arm_l.rotation.x = lerpf(arm_l.rotation.x, arm_x, minf(10.0 * delta, 1.0))
 	m_eye.emission_energy_multiplier = glow
-	m_body.emission_energy_multiplier = 0.2 + _flash * 3.0
 	m_spark.emission_energy_multiplier = 2.0 + glow * 0.1
+	if not legacy_kova:
+		m_spark.emission_energy_multiplier = 0.55 + glow * 0.03   # saç kolları parlamada kaybolmasın
+	if legacy_kova:
+		arm_l.rotation.x = lerpf(arm_l.rotation.x, arm_x, minf(10.0 * delta, 1.0))
+		m_body.emission_energy_multiplier = 0.2 + _flash * 3.0
+		return
+	# serbest kol öne ve yukarı kalkar; testiyi tutan kol testiyle döner
+	arm_l.rotation.x = lerpf(arm_l.rotation.x, -arm_x * 0.85, minf(10.0 * delta, 1.0))
+	arm_r.rotation.z = urn.rotation.z + 0.5
+	m_body.emission_energy_multiplier = 0.2 + _flash * 1.6
+	for mm in _kv_mats:
+		mm.emission_energy_multiplier = _flash * 0.9
+	# ikinci evreden testi çatlak (iki oyunculu kopyada evre set ile gelir, bu yüzden her karede)
+	if _cracks.visible != (phase >= 2):
+		_cracks.visible = phase >= 2
+		_crack_fx.emitting = phase >= 2
+	# çatlak ışığı titrer ama göz uyarısından hep sönük kalır
+	var f := absf(sin(_clock * 9.0) * sin(_clock * 3.7))
+	m_crack.emission_energy_multiplier = minf(1.4 + 0.9 * f, glow * 0.45)

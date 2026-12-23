@@ -5,6 +5,9 @@ extends RefCounted
 
 static var selected_map := "neon_city"
 static var shake_mult := 1.0
+static var legacy_hitfx := false   # Adım 16 öncesi vuruş/ölüm görünüşü (yalnız karşılaştırma çekimi ve test için; kaydedilmez)
+static var legacy_arena := false   # Adım 15 öncesi arena görünüşü (yeni arenası olan bölgelerde; karşılaştırma çekimi ve test için; kaydedilmez)
+static var legacy_cues := false   # Adım 16b öncesi saldırı işareti kenarı ve düşman saldırı pozları (karşılaştırma çekimi ve test için; kaydedilmez)
 static var volume := 0.6        # ana ses
 static var sfx_volume := 0.6    # efektler
 static var fullscreen := false
@@ -272,6 +275,7 @@ static var max_fps := 0          # 0 = sınırsız
 static var dmg_numbers := true   # uçan hasar sayıları
 static var auto_aim := true      # yumuşak otomatik nişan (Ayarlar, GDD §8)
 static var saved_run := {}       # yarım kalan run (ana menüden devam etmek için)
+static var run_hid := {}         # Adım 18: gizli odalar ve olaylar (yolculuk içi durum; hidden.gd)
 ## Run durumu (odalar arası): kaçıncı odadayız, kahramanın kalan canı, run'da toplanan toz
 static var run_room := 0
 static var run_hp := -1.0
@@ -286,6 +290,8 @@ static var ores := {}                    # burç cevherleri: burç -> adet (Sat�
 static var aspect_lv := {}               # burç mührü -> seviye (0-3)
 static var aspect_eq := ""               # takılı burç mührü
 static var companion := "fox"            # gök yoldaşı (companion.gd)
+static var evo_seen: Array = []          # Adım 19: kartı görülmüş evrimler (Almanak'ta ad açılır)
+static var evo_got: Array = []           # Adım 19: en az bir kez alınmış evrimler (başarımlar)
 static var comp_runs := {}               # yoldaş -> birlikte girilen run sayısı
 ## SONSUZ GÖKYÜZÜ (NG+): Balık yenilince açılır. Döngü arttıkça düşmanlar güçlenir, bosslar başka burçların yankısını taşır,
 ## ödüller artar. sky_best = açılmış en yüksek döngü, sky_cycle = seçili başlangıç döngüsü, run_cycle = bu run'ın döngüsü.
@@ -299,6 +305,7 @@ static var run_hp2 := -1.0
 static var achievements := {}            # başarım kimliği -> açıldığı zaman
 static var stats := {}                   # sayaçlar: parries, kills
 static var almanac := {}                 # almanak: "zone:<burç>" ve "<burç>:<tür>" -> sayı
+static var story := {}                   # Adım 17 hikâye kaydı (story.gd): açılış, karşılaşmalar, anılar, sözler
 static var hub_seen: Array = []          # gözlemevinde yanışı gösterilmiş takımyıldızlar
 static var sky_cycle := 0
 static var run_cycle := 0
@@ -350,6 +357,7 @@ static func start_run() -> void:
 	run_reward = "boon:" + ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"][randi() % 7]
 	run_revives_used = 0
 	run_unbroken_used = false
+	run_hid = {}
 
 ## Kozmik silahlar: başta biri seçilir, oyun tarzını o belirler. Her silahın 3 yeteneği var (1, 2, 3 tuşları).
 ## Yıldız Kılıcı: Yıldız Yağmuru (alana yıldız düşürür), Işık Dalgası (delip geçen hilal), Takımyıldızı Adımı (ışınlanıp yolu patlatır)
@@ -513,6 +521,8 @@ static func _load_slot(n: int) -> void:
 	aspect_lv = Dictionary(cfg.get_value("demirci", "levels", {})) if ok else {}
 	aspect_eq = String(cfg.get_value("demirci", "seal", "")) if ok else ""
 	comp_runs = Dictionary(cfg.get_value("yoldas", "runs", {})) if ok else {}
+	evo_seen = Array(cfg.get_value("evrim", "seen", [])) if ok else []
+	evo_got = Array(cfg.get_value("evrim", "got", [])) if ok else []
 	sky_best = int(cfg.get_value("sonsuz", "best", 0)) if ok else 0
 	hub_seen = Array(cfg.get_value("yolculuk", "hub_seen", [])) if ok else []
 	almanac = Dictionary(cfg.get_value("almanak", "entries", {})) if ok else {}
@@ -526,6 +536,8 @@ static func _load_slot(n: int) -> void:
 	saved_run = cfg.get_value("yolculuk", "saved_run", {}) if ok else {}
 	_validate_weapons()
 	hints = Dictionary(cfg.get_value("rehber", "seen", {})) if ok else {}
+	story = load("res://scripts/story.gd").migrate(Dictionary(cfg.get_value("hikaye", "state", {})) if ok else {},
+		ok and cfg.has_section_key("hikaye", "state"), ok and _has_progress())
 	if ok and not cfg.has_section_key("rehber", "seen") and _has_progress():
 		# eski kayıt: ilerleme varsa Gözlemevi girişi (a) ve kapı ipucu (c) görülmüş sayılır
 		hints["hub_intro"] = true
@@ -653,8 +665,11 @@ static func go_save() -> void:
 	cfg.set_value("demirci", "levels", aspect_lv)
 	cfg.set_value("demirci", "seal", aspect_eq)
 	cfg.set_value("yoldas", "runs", comp_runs)
+	cfg.set_value("evrim", "seen", evo_seen)
+	cfg.set_value("evrim", "got", evo_got)
 	cfg.set_value("sonsuz", "best", sky_best)
 	cfg.set_value("yolculuk", "hub_seen", hub_seen)
+	cfg.set_value("hikaye", "state", story)
 	cfg.set_value("almanak", "entries", almanac)
 	cfg.set_value("basarim", "unlocked", achievements)
 	cfg.set_value("basarim", "stats", stats)
@@ -671,7 +686,7 @@ static func go_save() -> void:
 static func snapshot_run() -> void:
 	saved_run = {"room": run_room, "hp": run_hp, "dust": run_dust, "boons": run_boons.duplicate(),
 		"reward": run_reward, "revives_used": run_revives_used, "unbroken_used": run_unbroken_used,
-		"weapon": chosen_weapon, "rising": run_rising, "cycle": run_cycle, "coop": coop, "hp2": run_hp2}
+		"weapon": chosen_weapon, "rising": run_rising, "cycle": run_cycle, "coop": coop, "hp2": run_hp2, "hid": run_hid.duplicate(true)}
 
 
 static func has_saved_run() -> bool:
@@ -692,6 +707,8 @@ static func resume_run() -> void:
 	run_revives_used = int(saved_run.get("revives_used", 0))
 	run_unbroken_used = bool(saved_run.get("unbroken_used", false))
 	chosen_weapon = String(saved_run.get("weapon", chosen_weapon))
+	var hd = saved_run.get("hid", {})
+	run_hid = (hd as Dictionary).duplicate(true) if hd is Dictionary else {}   # eski kayıtta yok: boş
 	_validate_weapons()
 
 
@@ -722,6 +739,8 @@ static func reset_progress() -> void:
 	charm_runs = {}
 	companion = "fox"
 	comp_runs = {}
+	evo_seen = []
+	evo_got = []
 	sky_best = 0
 	hub_seen = []
 	almanac = {}

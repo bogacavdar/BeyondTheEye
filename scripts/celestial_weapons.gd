@@ -13,10 +13,14 @@ static func _mats() -> void:
 	_gold.albedo_color = Color(0.95, 0.78, 0.38)
 	_gold.metallic = 1.0
 	_gold.roughness = 0.22
+	# Adım 19 düzeltmesi: saplar lacivert fonda siyaha gömülüyordu; biraz açık, ışığı yakalayan çelik mavi
 	_dark = StandardMaterial3D.new()
-	_dark.albedo_color = Color(0.06, 0.08, 0.2)
-	_dark.metallic = 0.6
-	_dark.roughness = 0.35
+	_dark.albedo_color = Color(0.2, 0.24, 0.4)
+	_dark.metallic = 0.7
+	_dark.roughness = 0.3
+	_dark.rim_enabled = true
+	_dark.rim = 0.5
+	_dark.rim_tint = 0.3
 
 
 static func _glow(c: Color, e := 4.0) -> StandardMaterial3D:
@@ -102,8 +106,10 @@ static func build(id: String, color: Color) -> Node3D:
 		"METEOR CHAIN":
 			_add(g, _cyl(0.04, 0.38), Vector3(0, 0.0, 0), _dark)                             # birinci sap
 			_add(g, _cyl(0.045, 0.05), Vector3(0, 0.2, 0), _gold)
-			for i in 6:                                                                        # zincir halkaları
-				_add(g, _sphere(0.03), Vector3(0.05 * sin(i * 0.9), 0.26 + i * 0.07, 0), _gold)
+			# zincir halkaları: birbirine değen 10 halka, ikinci sapın dibine dek kesintisiz (Adım 19 düzeltmesi)
+			for i in 10:
+				_add(g, _sphere(0.032), Vector3(0.03 * sin(i * 0.9), 0.24 + i * 0.048, 0), _gold)
+			_add(g, _sphere(0.045), Vector3(0.03, 0.69, 0), _gold)                          # bağlantı halkası
 			_add(g, _cyl(0.04, 0.38), Vector3(0.12, 0.85, 0), _dark, Vector3(0, 0, -0.5))   # ikinci sap
 			_add(g, _sphere(0.11), Vector3(0.22, 1.05, 0), light)                            # meteor taşı
 		"CENTAUR BOW":

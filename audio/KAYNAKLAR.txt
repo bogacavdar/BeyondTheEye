@@ -17,3 +17,9 @@ MÜZİK (assets/music, hepsi CC0 – OpenGameArt.org; ses seviyesi eşitlenip OG
 - zone_water.ogg  : "Fantasy – Rising Moon" – RandomMind (https://opengameart.org/content/fantasy-rising-moon)
 - boss.ogg        : "Epic Boss Battle [Seamlessly Looping]" – Juhani Junkala (https://opengameart.org/content/boss-battle-music)
 - boss_pisces.ogg : "Battle RPG Theme (Var)" – CleytonKauffman (https://opengameart.org/content/boss-battle-theme)
+
+MÜZİK (Suno, ücretli abonelik, Boğaç üretti, 23 Aralık 2026; döngü ve ses seviyesi düzenlendi, OGG)
+- boss_void.ogg, boss_fire.ogg, boss_water.ogg, boss_earth.ogg, boss_air.ogg, zone_air.ogg, gizli_oda.ogg, son.ogg, menu.ogg, siginak.ogg
+  Stil metinleri: Fix13/MUZIK_LISTESI.md
+- Yukarıdaki eski zone_air.ogg ("Eye of the Storm", CC0) artık oyunda değil; yedeği Fix13/work/muzik_yedek içinde.
+- akash_chamber.mp3 ve awakening.mp3 ("LoreBook", Kev): lisansı bilinmiyor. Yerlerini siginak.ogg ve menu.ogg aldı; koddan çıkarıldı, dosyalar projeden alınıp Fix13/work/muzik_yedek içine taşındı (oyunda yok).

@@ -102,7 +102,7 @@ func _ready() -> void:
 	Fx.world = self
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	replay = GameData.tutorial_replay
-	Sfx.play_music("res://assets/music/akash_chamber.mp3", -9.0)
+	Sfx.play_music("res://assets/music/siginak.ogg", -9.0)
 
 	_environment()
 	_arena()

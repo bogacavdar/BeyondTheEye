@@ -30,7 +30,14 @@ func _ready() -> void:
 	visible = false
 
 
+## Adım 17: ilerlemeye bağlı hikâye sözü bir kez öne geçer (bu açılışta); sonraki açılışta bağ sözüne dönülür
+var _story_line := ""
+
+
 func open() -> void:
+	_story_line = load("res://scripts/story.gd").take_npc("ayana")
+	if _story_line != "":
+		GameData.go_save()
 	_refresh()
 	visible = true
 
@@ -38,28 +45,30 @@ func open() -> void:
 func _refresh() -> void:
 	for c in _box.get_children():
 		c.queue_free()
-	var t := UI.label(tr("MOTHER MOON"), 36, MOON, 5)
+	var t := UI.label(tr("MOTHER MOON"), 56, MOON, 5)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(t)
 	var bond := GameData.ayana_bond
-	var line := UI.label("“" + tr(String(Charms.LINES[mini(bond, Charms.LINES.size() - 1)])) + "”", 19, UI.CREAM, 3)
+	var said: String = _story_line if _story_line != "" else tr(String(Charms.LINES[mini(bond, Charms.LINES.size() - 1)]))
+	var line := UI.label("“" + said + "”", 30, UI.CREAM, 4)
+	line.add_theme_font_override("font", UI.story_font())   # Adım 17 düzeltme: söz okunur gövde yazısıyla
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(line)
-	var info := UI.label(tr("Bond: %d / %d   ·   Moonstones: %d") % [bond, Charms.MAX_BOND, GameData.moonstones], 20, MOON, 3)
+	var info := UI.body_label(tr("Bond: %d / %d   ·   Moonstones: %d") % [bond, Charms.MAX_BOND, GameData.moonstones], 24, MOON, 3)
 	info.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(info)
 	if bond < Charms.MAX_BOND:
-		var give := UI.button(tr("GIVE A MOONSTONE"), 22, MOON)
+		var give := UI.body_button(tr("GIVE A MOONSTONE"), 24, MOON)
 		give.disabled = GameData.moonstones <= 0
 		give.pressed.connect(_give)
 		_box.add_child(give)
-	var sep := UI.label(tr("CHARMS  —  wear one into each journey"), 18, UI.GOLD, 3)
+	var sep := UI.body_label(tr("CHARMS  —  wear one into each journey"), 22, UI.GOLD, 3)
 	sep.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(sep)
 	for c in Charms.LIST:
 		_box.add_child(_row(c))
-	var close := UI.button(tr("CLOSE"), 18)
+	var close := UI.body_button(tr("CLOSE"), 22)
 	close.pressed.connect(_close)
 	_box.add_child(close)
 
@@ -70,10 +79,10 @@ func _row(c: Dictionary) -> Control:
 	var runs := int(GameData.charm_runs.get(id, 0))
 	var lv := Charms.level(runs)
 	var eq := GameData.charm_eq == id
-	var b := UI.button("", 17, MOON if open_ else Color(0.4, 0.4, 0.45))
-	b.custom_minimum_size = Vector2(880, 64)
+	var b := UI.body_button("", 22, MOON if open_ else UI.LOCKED)
+	b.custom_minimum_size = Vector2(980, 82)
 	b.disabled = not open_
-	var lb := UI.label("", 17, UI.CREAM, 3)
+	var lb := UI.body_label("", 22, UI.CREAM, 3)
 	lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lb.offset_left = 16
 	lb.offset_right = -16
@@ -85,7 +94,7 @@ func _row(c: Dictionary) -> Control:
 		lb.add_theme_color_override("font_color", MOON if eq else UI.CREAM)
 	else:
 		lb.text = "%s  %s   —   %s" % [String(c["glyph"]), tr(String(c["name"])), tr("Bond %d needed") % int(c["bond"])]
-		lb.add_theme_color_override("font_color", Color(0.5, 0.5, 0.55))
+		lb.add_theme_color_override("font_color", UI.LOCKED)
 	b.add_child(lb)
 	b.pressed.connect(func():
 		GameData.charm_eq = "" if eq else id

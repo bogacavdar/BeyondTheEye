@@ -23,6 +23,18 @@ func add_trauma(amount: float) -> void:
 	trauma = minf(trauma + amount, 1.0)
 
 
+## Yönlü sarsıntı: aynı güç, ama titreşimin bir kısmı darbe yönünde tek bir itme olarak gelir
+var _kick := Vector2.ZERO
+var _kick_v := Vector2.ZERO
+func add_trauma_dir(amount: float, dir: Vector3) -> void:
+	add_trauma(amount * 0.7)
+	var sx := dir.dot(global_basis.x)
+	var sy := dir.dot(global_basis.y) - dir.dot(global_basis.z) * 0.5
+	var v := Vector2(sx, sy)
+	if v.length() > 0.01:
+		_kick_v += v.normalized() * amount * shake_power * 6.0
+
+
 func _process(delta: float) -> void:
 	if target == null or not is_instance_valid(target):
 		return
@@ -35,5 +47,9 @@ func _process(delta: float) -> void:
 
 	trauma = maxf(trauma - delta * 2.5, 0.0)
 	var s := trauma * trauma * shake_power * GameData.shake_mult
-	h_offset = randf_range(-1.0, 1.0) * s
-	v_offset = randf_range(-1.0, 1.0) * s
+	# itme: yay (sönümlü), ayardaki güçle ölçeklenir
+	_kick_v += (-_kick * 220.0 - _kick_v * 22.0) * delta
+	_kick += _kick_v * delta
+	var km := minf(GameData.shake_mult, 1.5)
+	h_offset = randf_range(-1.0, 1.0) * s + _kick.x * km
+	v_offset = randf_range(-1.0, 1.0) * s + _kick.y * km

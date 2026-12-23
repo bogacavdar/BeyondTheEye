@@ -159,7 +159,7 @@ func room_ready(r) -> void:
 	if is_host():
 		var GD = load("res://scripts/game_data.gd")
 		var data := {"room": GD.run_room, "reward": GD.run_reward, "boons": GD.run_boons, "cycle": GD.run_cycle,
-			"rising": GD.run_rising, "retro": GD.retro}
+			"rising": GD.run_rising, "retro": GD.retro, "hid": GD.run_hid}
 		rpc_id(_peer(), "_c_goto", data)
 
 
@@ -187,6 +187,7 @@ func _c_goto(data: Dictionary) -> void:
 	GD.run_cycle = int(data["cycle"])
 	GD.run_rising = String(data["rising"])
 	GD.retro = data["retro"]
+	GD.run_hid = Dictionary(data.get("hid", {})).duplicate(true)   # Adım 18: kuranın kararları (yıldız, olay, gizli oda)
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	Curtain.go("res://scenes/room.tscn")
@@ -487,6 +488,18 @@ func send_banner(a: String, b: String) -> void:
 func _c_banner(a: String, b: String) -> void:
 	if room != null and is_instance_valid(room) and room.hud != null:
 		room.hud.banner(a, b)
+
+
+## Adım 17: hikâye anları (boss girişi, arınma, Balık yankısı) client'ta da görünür; client kendi kaydına yazar
+func send_story(kind: String, zone: String, n: int) -> void:
+	if is_host():
+		rpc_id(_peer(), "_c_story", kind, zone, n)
+
+
+@rpc("authority", "call_remote", "reliable")
+func _c_story(kind: String, zone: String, n: int) -> void:
+	if room != null and is_instance_valid(room) and room.has_method("net_story"):
+		room.net_story(kind, zone, n)
 
 
 func send_door(pos: Vector3, type: String) -> void:

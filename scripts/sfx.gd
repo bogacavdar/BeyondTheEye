@@ -5,6 +5,10 @@ extends Node
 
 const RATE := 22050
 const GameData = preload("res://scripts/game_data.gd")
+const Gen = preload("res://scripts/sfx_gen.gd")   # Adım 21: evrim, birleşim ve gizli oda sesleri (audio/ altına yazılı)
+## Adım 21: aynı sesten en fazla bu kadarı aynı anda (kalabalıkta üst üste binmesin; boss uyarılarını örtmesin)
+const VOICE_CAP := 3
+var _gen_specs := {}
 
 var streams := {}
 var _players: Array[AudioStreamPlayer] = []
@@ -24,6 +28,17 @@ func _ready() -> void:
 	# ayrı ses kanalları: ayarlardan müzik ve efektler ayrı ayrı kısılabilsin
 	_ensure_bus("Music")
 	_ensure_bus("SFX")
+	# sağ/sol: SFX'e akan beş kaydırma kanalı (ekrandaki yere göre); kayıtlar aynı, yalnız yönleri
+	for i in PANS.size():
+		var bn := "SFX_P%d" % i
+		if AudioServer.get_bus_index(bn) == -1:
+			AudioServer.add_bus()
+			var bi := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(bi, bn)
+			AudioServer.set_bus_send(bi, "SFX")
+			var pe := AudioEffectPanner.new()
+			pe.pan = float(PANS[i])
+			AudioServer.add_bus_effect(bi, pe)
 	for i in 28:
 		var p := AudioStreamPlayer.new()
 		p.bus = "SFX"
@@ -87,6 +102,12 @@ func _ready() -> void:
 		var real := _load_real(key)
 		if not real.is_empty():
 			streams[key] = real
+	# Adım 21: tarifli sesler audio/<ad>.wav'dan; dosya yoksa tarif burada bir kez hesaplanır (hiçbir ses susmasın)
+	_gen_specs = Gen.specs()
+	for key in _gen_specs.keys():
+		var real := _load_real(key)
+		if not real.is_empty():
+			streams[key] = real
 	# yedek: dosya bulunamazsa sentez sesle çal
 	if not streams.has("hit"):
 		streams["hit"] = streams["flesh"]
@@ -122,17 +143,59 @@ func _load_real(key: String) -> Array:
 	return found
 
 
+const PANS := [-0.7, -0.35, 0.0, 0.35, 0.7]
+var _pan_bus := "SFX"
+
+
+## Dünyadaki bir noktadan gelen ses: ekranın solundaysa soldan, sağındaysa sağdan duyulur
+func play_at(at: Vector3, sound: String, vol_db: float = 0.0, pitch_var: float = 0.08, min_gap_ms: int = 25, pitch: float = 1.0) -> void:
+	var GD = GameData
+	if GD.legacy_hitfx:
+		play(sound, vol_db, pitch_var, min_gap_ms, pitch)
+		return
+	var cam := get_viewport().get_camera_3d() if get_viewport() != null else null
+	var k := 2
+	if cam != null and not cam.is_position_behind(at):
+		var w := maxf(get_viewport().get_visible_rect().size.x, 1.0)
+		var x := clampf(cam.unproject_position(at).x / w * 2.0 - 1.0, -1.0, 1.0)
+		k = clampi(int(round((x + 1.0) * 2.0)), 0, PANS.size() - 1)
+	_pan_bus = "SFX_P%d" % k
+	play(sound, vol_db, pitch_var, min_gap_ms, pitch)
+	_pan_bus = "SFX"
+
+
 func play(sound: String, vol_db: float = 0.0, pitch_var: float = 0.08, min_gap_ms: int = 25, pitch: float = 1.0) -> void:
 	if not streams.has(sound):
-		return
+		if not _gen_specs.has(sound):
+			return
+		var g := AudioStreamWAV.new()   # dosyası yazılmamış tarif: bir kez hesapla
+		var pcm: PackedFloat32Array = Gen.render(sound, _gen_specs[sound])
+		var data := PackedByteArray()
+		data.resize(pcm.size() * 2)
+		for i in pcm.size():
+			data.encode_s16(i * 2, int(clampf(pcm[i], -1.0, 1.0) * 32767.0))
+		g.format = AudioStreamWAV.FORMAT_16_BITS
+		g.mix_rate = Gen.RATE
+		g.data = data
+		streams[sound] = [g]
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(sound, -100000)) < min_gap_ms:
 		return
-	_last[sound] = now
 	var options: Array = streams[sound]
+	var gen_key := sound.begins_with("ev_") or sound.begins_with("evo_") or sound.begins_with("cj_") or sound.begins_with("hd_") or sound.begins_with("ad_")
+	if gen_key:
+		var c := 0
+		for p in _players:
+			if p.playing and p.get_meta("snd", "") == sound:
+				c += 1
+		if c >= VOICE_CAP:
+			return
+	_last[sound] = now
 	for p in _players:
 		if not p.playing:
+			p.set_meta("snd", sound)
 			p.stream = options.pick_random()
+			p.bus = _pan_bus
 			p.volume_db = vol_db
 			p.pitch_scale = pitch * randf_range(1.0 - pitch_var, 1.0 + pitch_var)
 			p.play()
@@ -361,6 +424,8 @@ func _music_db() -> float:
 
 ## Müziği değiştirir: eski parça kısılırken yenisi yükselir. Aynı parça zaten çalıyorsa dokunmaz.
 ## Parçalar döngüde çalar. vol_db parçanın kendi seviyesi (ayardaki müzik sesiyle çarpılır).
+
+
 func play_music(path: String, vol_db := -6.0, fade := 2.0) -> void:
 	if path == _music_path:
 		return

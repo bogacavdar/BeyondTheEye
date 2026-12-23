@@ -18,6 +18,14 @@ var _reaps_left := 0
 var _marks: Array = []
 var _mark_t := 0.0
 var m_robe: StandardMaterial3D
+## Hasat Bakiresi modeli (art/pipeline/grup1/virgo.py). Sınıfla birlikte yüklenir.
+const VIRGO_MODEL := preload("res://assets/models3d/virgo_boss.glb")
+const FLASH := Color(1.0, 0.91, 0.75)
+## true: eski ilkel parçalı Başak (legacy)
+var legacy_virgo := false
+var _kv_mats: Array = []
+var _crystal: Node3D
+var m_crystal: StandardMaterial3D
 var _wings: Array = []
 
 
@@ -59,38 +67,10 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.8
-	# uzun, yere değen cüppe
-	_part(vis, _cone(1.3, 0.45, 3.0), Vector3(0, 1.5, 0), m_robe)
-	_part(vis, _sph(0.6), Vector3(0, 3.3, 0), m_body, Vector3(1.0, 1.2, 0.75))
-	_part(vis, _cone(0.7, 0.62, 0.15), Vector3(0, 2.95, 0), m_horn)
-	# baş ve başak tacı
-	head = Node3D.new()
-	head.position = Vector3(0, 4.25, 0)
-	vis.add_child(head)
-	_part(head, _sph(0.38), Vector3.ZERO, m_body, Vector3(0.9, 1.05, 0.95))
-	for s in [-1.0, 1.0]:
-		_part(head, _sph(0.06), Vector3(s * 0.14, 0.02, -0.33), m_eye, Vector3(1.6, 0.6, 1.0))
-	_part(head, _sph(0.42), Vector3(0, 0.08, 0.1), m_robe, Vector3(1.0, 1.05, 1.0))
-	for i in 9:
-		var a := -1.2 + float(i) * 0.3
-		var w := _part(head, _cone(0.05, 0.0, 0.6), Vector3(sin(a) * 0.38, 0.4, cos(a) * 0.12), wheat)
-		w.rotation.z = -a * 0.5
-	# kanatlar: katmanlı tüy panelleri
-	for s in [-1.0, 1.0]:
-		var wing := Node3D.new()
-		wing.position = Vector3(s * 0.4, 3.6, 0.45)
-		vis.add_child(wing)
-		_wings.append(wing)
-		for k in 5:
-			var f := _part(wing, _sph(0.5), Vector3(s * (0.5 + float(k) * 0.4), 0.3 - float(k) * 0.25, float(k) * 0.05), m_body, Vector3(0.9, 0.35 + float(k) * 0.12, 0.06))
-			f.rotation.z = s * (0.3 + float(k) * 0.15)
-	# kollar ve dev orak
-	arm_l = _sleeve(-1.0)
-	arm_r = _sleeve(1.0)
-	_part(arm_r, _cone(0.06, 0.06, 4.2), Vector3(0, -1.2, -0.2), m_horn)
-	var blade := _part(arm_r, _sph(1.0), Vector3(-0.9, 0.85, -0.2), m_horn, Vector3(1.4, 0.25, 0.08))
-	blade.rotation.z = 0.35
-	_part(arm_r, _sph(0.16), Vector3(0, 0.9, -0.2), _glow_mat(TEAL, 3.0))
+	if legacy_virgo:
+		_build_legacy(wheat)
+	else:
+		_build_model()
 
 	mane = CPUParticles3D.new()
 	mane.amount = 24
@@ -127,6 +107,93 @@ func _build() -> void:
 	tele.visible = false
 	add_child(tele)
 	tele.top_level = true
+
+
+## Eski ilkel parçalı Başak (legacy_virgo = true)
+func _build_legacy(wheat: StandardMaterial3D) -> void:
+	# uzun, yere değen cüppe
+	_part(vis, _cone(1.3, 0.45, 3.0), Vector3(0, 1.5, 0), m_robe)
+	_part(vis, _sph(0.6), Vector3(0, 3.3, 0), m_body, Vector3(1.0, 1.2, 0.75))
+	_part(vis, _cone(0.7, 0.62, 0.15), Vector3(0, 2.95, 0), m_horn)
+	# baş ve başak tacı
+	head = Node3D.new()
+	head.position = Vector3(0, 4.25, 0)
+	vis.add_child(head)
+	_part(head, _sph(0.38), Vector3.ZERO, m_body, Vector3(0.9, 1.05, 0.95))
+	for s in [-1.0, 1.0]:
+		_part(head, _sph(0.06), Vector3(s * 0.14, 0.02, -0.33), m_eye, Vector3(1.6, 0.6, 1.0))
+	_part(head, _sph(0.42), Vector3(0, 0.08, 0.1), m_robe, Vector3(1.0, 1.05, 1.0))
+	for i in 9:
+		var a := -1.2 + float(i) * 0.3
+		var w := _part(head, _cone(0.05, 0.0, 0.6), Vector3(sin(a) * 0.38, 0.4, cos(a) * 0.12), wheat)
+		w.rotation.z = -a * 0.5
+	# kanatlar: katmanlı tüy panelleri
+	for s in [-1.0, 1.0]:
+		var wing := Node3D.new()
+		wing.position = Vector3(s * 0.4, 3.6, 0.45)
+		vis.add_child(wing)
+		_wings.append(wing)
+		for k in 5:
+			var f := _part(wing, _sph(0.5), Vector3(s * (0.5 + float(k) * 0.4), 0.3 - float(k) * 0.25, float(k) * 0.05), m_body, Vector3(0.9, 0.35 + float(k) * 0.12, 0.06))
+			f.rotation.z = s * (0.3 + float(k) * 0.15)
+	# kollar ve dev orak
+	arm_l = _sleeve(-1.0)
+	arm_r = _sleeve(1.0)
+	_part(arm_r, _cone(0.06, 0.06, 4.2), Vector3(0, -1.2, -0.2), m_horn)
+	var blade := _part(arm_r, _sph(1.0), Vector3(-0.9, 0.85, -0.2), m_horn, Vector3(1.4, 0.25, 0.08))
+	blade.rotation.z = 0.35
+	_part(arm_r, _sph(0.16), Vector3(0, 0.9, -0.2), _glow_mat(TEAL, 3.0))
+
+
+## Hasat Bakiresi: dokulu gövde ve baş, geniş yenli kollar, düz orak (2. evre zümrüt kristal), katmanlı kanatlar.
+func _build_model() -> void:
+	m_body.albedo_color = Color(0.9, 0.9, 0.88)   # porselen ten açık; cüppe dokuda koyulaştırıldı (2. grup)
+	m_body.roughness = 0.6
+	m_body.emission = Color(0.55, 0.6, 0.75)
+	var sk = VIRGO_MODEL.instantiate()
+	var tex: Texture2D = null
+	var porc := _m(Color(0.82, 0.81, 0.78), 0.25)
+	var sleeve := _m(Color(0.6, 0.58, 0.54), 0.6)
+	var lining := _m(Color(0.47, 0.77, 0.67), 0.6)
+	var feather := _m(Color(0.36, 0.78, 0.6), 0.55)
+	var ftip := _m(Color(0.55, 0.86, 0.72), 0.5)
+	var shaft := _m(Color(0.36, 0.27, 0.2), 0.7)
+	var gold := _m(Color(0.84, 0.67, 0.31), 0.35, 0.7)
+	m_horn.albedo_color = Color(0.84, 0.87, 0.92)
+	m_crystal = _m(Color(0.1, 0.75, 0.42), 0.15)
+	m_crystal.emission_enabled = true
+	m_crystal.emission = Color(0.2, 1.0, 0.55)
+	m_crystal.emission_energy_multiplier = 1.4
+	_kv_mats = [porc, sleeve, lining, feather, ftip, gold]
+	for mm in [m_body] + _kv_mats:
+		mm.rim_enabled = true
+		mm.rim = 0.15
+		mm.rim_tint = 0.3
+	for mm in _kv_mats:
+		mm.emission_enabled = true
+		mm.emission = FLASH
+		mm.emission_energy_multiplier = 0.0
+	var by_name := {"VirgoSkin": m_body, "Porcelain": porc, "Sleeve": sleeve, "Lining": lining, "Feather": feather,
+		"FeatherTip": ftip, "Blade": m_horn, "Shaft": shaft, "Gold": gold, "Ember": m_eye, "Crystal": m_crystal}
+	var fig: Node3D = sk
+	fig.name = "Figure"
+	vis.add_child(fig)
+	fig.position.y = 0.12   # cüppe ucu eğilince yere girmesin (yalnız görsel)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "VirgoSkin" and tex == null and sm is BaseMaterial3D:
+				tex = (sm as BaseMaterial3D).albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	m_body.albedo_texture = tex
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	_wings = [fig.get_node("WingL"), fig.get_node("WingR")]
+	_crystal = arm_r.get_node("Crystal")
+	_crystal.visible = false
 
 
 func _glow_mat(c: Color, e: float) -> StandardMaterial3D:
@@ -480,3 +547,10 @@ func _animate(delta: float) -> void:
 	m_eye.emission_energy_multiplier = glow
 	m_body.emission = Color(0.5, 0.45, 0.9).lerp(Color(1.0, 1.0, 1.0), _flash)
 	m_body.emission_energy_multiplier = 0.15 + _flash * 3.0 + (0.4 if _burn_t > 0.0 else 0.0)
+	if not legacy_virgo:
+		m_body.emission_energy_multiplier = 0.02 + _flash * 1.8 + (0.4 if _burn_t > 0.0 else 0.0)
+		for mm in _kv_mats:
+			mm.emission_energy_multiplier = _flash * 0.9
+		# 2. evreden orağın ağzı zümrüt kristalle kaplı (iki oyunculu kopyada evre set ile gelir)
+		if _crystal.visible != (phase >= 2):
+			_crystal.visible = phase >= 2

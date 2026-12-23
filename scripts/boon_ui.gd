@@ -4,6 +4,9 @@ extends Control
 
 signal picked(id: String)
 
+var extra_card := false   # Adım 18, Yabancı olayı: bir sonraki lütuf seçiminde dördüncü kart
+var force_duo := false    # Adım 18, Dilek Kuyusu: koşul varsa kartlardan biri kavuşum
+
 const UI = preload("res://scripts/ui_style.gd")
 const Boons = preload("res://scripts/boons.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -12,6 +15,7 @@ const WBoons = preload("res://scripts/weapon_boons.gd")
 const Weapons = preload("res://scripts/celestial_weapons.gd")
 
 var _row: HBoxContainer
+var _evo_line: Label
 var _title: Label
 var _sub: Label
 var _glow: TextureRect
@@ -80,6 +84,11 @@ func _ready() -> void:
 	_row.add_theme_constant_override("separation", 30)
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	vb.add_child(_row)
+	# Adım 19: evrime yaklaşma satırı (kartların altında, küçük)
+	_evo_line = UI.label("", 20 if GameData.input_mode != "touch" else 30, Color(0.85, 0.8, 1.0), 4)
+	_evo_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_evo_line.name = "EvoLine"
+	vb.add_child(_evo_line)
 
 
 const ALTAR := [
@@ -111,6 +120,23 @@ func open(planet: String) -> void:
 	for c in _row.get_children():
 		c.queue_free()
 	var cards := Boons.offer(planet, GameData.run_boons)
+	if force_duo:
+		force_duo = false
+		var duos := Boons.duos_for(planet, GameData.run_boons)
+		var has_duo := false
+		for c in cards:
+			if duos.has(c):
+				has_duo = true
+		if not duos.is_empty() and not has_duo:
+			duos.shuffle()
+			cards[cards.size() - 1] = duos[0]
+	if extra_card or bool(GameData.run_hid.get("extra", false)):
+		extra_card = false
+		GameData.run_hid.erase("extra")
+		for b in Boons.BOONS:
+			if not GameData.run_boons.has(b["id"]) and not cards.has(b) and String(b["planet"]) == planet:
+				cards.append(b)
+				break
 	if GameData.run_rising == "gemini":
 		# İkizler yükseleni: dördüncü kart
 		for b in Boons.BOONS:
@@ -128,6 +154,7 @@ func open(planet: String) -> void:
 		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		i += 1
 	_fit_cards.call_deferred()
+	_update_evo_line()
 	visible = true
 	_choosing = true
 	modulate.a = 0.0
@@ -174,6 +201,7 @@ func open_weapon(weapon: String) -> void:
 		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		i += 1
 	_fit_cards.call_deferred()
+	_update_evo_line()
 	visible = true
 	_choosing = true
 	modulate.a = 0.0
@@ -184,6 +212,64 @@ func open_weapon(weapon: String) -> void:
 	get_tree().paused = true
 	Sfx.play("parry", -8.0, 0.0, 0, 0.6)
 	Sfx.play("heavyhit", -12.0, 0.0, 0, 0.7)
+
+
+## Adım 19: EVRİM KARTI. Boss yenilince ödülden önce; koşulu tutan evrimler (bir ya da iki) ve "Şimdi değil".
+func open_evo(evos: Array) -> void:
+	var Evo = load("res://scripts/evolutions.gd")
+	var e0: Dictionary = evos[0]
+	_col = e0["col"]
+	_glow.modulate = _col
+	_sky.tint = _col
+	_title.text = tr("EVOLUTION OF THE %s") % tr(String(e0["weapon"]))
+	_title.add_theme_color_override("font_color", _col.lerp(Color.WHITE, 0.25))
+	_sub.text = tr("Your weapon can change for the rest of this run")
+	if _planet_view != null and is_instance_valid(_planet_view):
+		_planet_view.queue_free()
+	var star := UI.label("\u2726\uFE0E", 150, _col, 8)
+	star.add_theme_font_override("font", UI.symbol_font())
+	star.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	star.pivot_offset = Vector2(75, 90)
+	_planet_view = star
+	_planet_slot.add_child(star)
+	star.scale = Vector2(0.4, 0.4)
+	star.modulate.a = 0.0
+	for c in _row.get_children():
+		c.queue_free()
+	var cards: Array = []
+	var ids: Array = []
+	for e in evos:
+		cards.append(Evo.card(e))
+		ids.append(String(e["id"]))
+	cards.append(Evo.skip_card())
+	Evo.mark_seen(ids)
+	var i := 0
+	for b in cards:
+		var card := _card(b)
+		_row.add_child(card)
+		card.modulate.a = 0.0
+		card.scale = Vector2(0.85, 0.85)
+		var ct := card.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+		ct.tween_property(card, "modulate:a", 1.0 if String(b["id"]) != "evo_skip" else 0.75, 0.35).set_delay(0.35 + 0.12 * float(i))
+		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		i += 1
+	_fit_cards.call_deferred()
+	_evo_line.text = ""
+	visible = true
+	_choosing = true
+	modulate.a = 0.0
+	var tw := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	tw.tween_property(self, "modulate:a", 1.0, 0.3)
+	tw.tween_property(star, "scale", Vector2.ONE, 0.7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(star, "modulate:a", 1.0, 0.5)
+	get_tree().paused = true
+	Sfx.play("evo_card", -6.0, 0.0, 0)
+
+
+## Adım 19: ustalık ve lütuf kartlarının altında evrime yaklaşma satırı
+func _update_evo_line() -> void:
+	var Evo = load("res://scripts/evolutions.gd")
+	_evo_line.text = Evo.progress_line(GameData.chosen_weapon, GameData.run_boons)
 
 
 ## AY SUNAĞI (GDD §9.1): Dolunay iyileştirir, Hilal lütuf verir, Yeniay can karşılığı hasar verir
@@ -219,6 +305,7 @@ func open_altar() -> void:
 		ct.tween_property(card, "scale", Vector2.ONE, 0.45).set_delay(0.35 + 0.12 * float(i)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		i += 1
 	_fit_cards.call_deferred()
+	_evo_line.text = ""
 	visible = true
 	_choosing = true
 	modulate.a = 0.0
@@ -245,9 +332,12 @@ func _card(b: Dictionary) -> Button:
 	if b.has("type"):
 		col = Color(1.0, 0.85, 0.45) if b["type"] == "conj" else Color(1.0, 0.5, 0.6)
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(340, 280)
+	# telefonda kart yazıları ~1,5 kat, kart 1,25 kat geniş (dört kart 16:9'da da sığar)
+	var tk := 1.5 if GameData.input_mode == "touch" else 1.0
+	var cw := 425.0 if tk > 1.0 else 340.0
+	btn.custom_minimum_size = Vector2(cw, 280)
 	btn.focus_mode = Control.FOCUS_NONE
-	btn.pivot_offset = Vector2(170, 140)
+	btn.pivot_offset = Vector2(cw * 0.5, 140)
 	btn.add_theme_stylebox_override("normal", _card_box(Color(0.04, 0.06, 0.17, 0.97), Color(col.r, col.g, col.b, 0.85), 3))
 	btn.add_theme_stylebox_override("hover", _card_box(Color(col.r * 0.25, col.g * 0.25, col.b * 0.3 + 0.08, 0.98), col.lerp(Color.WHITE, 0.3), 4))
 	btn.add_theme_stylebox_override("pressed", _card_box(Color(col.r * 0.35, col.g * 0.35, col.b * 0.4, 1.0), Color.WHITE, 4))
@@ -265,33 +355,41 @@ func _card(b: Dictionary) -> Button:
 		# kavuşum ☌ / karşıtlık ☍: iki gezegen simgesi
 		var p2: Dictionary = Boons.PLANETS[b["planet2"]]
 		gtxt = String(pinfo["glyph"]) + ("☌" if b["type"] == "conj" else "☍") + String(p2["glyph"]) + "︎"
-	var g := UI.label(gtxt, 56, col, 6)
+	var g := UI.label(gtxt, int(56 * tk), col, 6)
 	g.add_theme_font_override("font", UI.symbol_font())
 	g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(g)
 	if b.has("type"):
-		var dt := UI.label(tr("CONJUNCTION") if b["type"] == "conj" else tr("OPPOSITION"), 18, Color(1.0, 0.9, 0.55) if b["type"] == "conj" else Color(1.0, 0.55, 0.6), 4)
+		var dt := UI.label(tr("CONJUNCTION") if b["type"] == "conj" else tr("OPPOSITION"), int(18 * tk), Color(1.0, 0.9, 0.55) if b["type"] == "conj" else Color(1.0, 0.55, 0.6), 4)
 		dt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		dt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(dt)
+	elif b.has("evo"):
+		# Adım 19: evrim kartı etiketi (silahın adı)
+		var wn := String(b.get("weapon_name", ""))
+		if wn != "":
+			var et := UI.label(tr("EVOLUTION") + " · " + tr(wn), int(16 * tk), col, 4)
+			et.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			et.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			vb.add_child(et)
 	elif not is_w and not b.has("altar"):
 		var Elm = load("res://scripts/elements.gd")
 		var el := String(Elm.PLANET_EL.get(String(b["planet"]), ""))
 		if el != "":
 			var ei: Dictionary = Elm.INFO[el]
-			var et := UI.label(tr("%s ELEMENT") % tr(String(ei["name"])), 16, ei["col"], 4)
+			var et := UI.label(tr("%s ELEMENT") % tr(String(ei["name"])), int(16 * tk), ei["col"], 4)
 			et.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			et.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			vb.add_child(et)
 	if is_w:
 		# yuva etiketi: SALDIRI / AĞIR / YETENEKLER / ATILMA
 		var sl: Dictionary = WBoons.SLOTS[b["slot"]]
-		var tag := UI.label(tr(String(sl["name"])), 18, sl["col"], 4)
+		var tag := UI.label(tr(String(sl["name"])), int(18 * tk), sl["col"], 4)
 		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		vb.add_child(tag)
-	var n := UI.label(String(b["name"]), 28, col.lerp(Color.WHITE, 0.35), 5)
+	var n := UI.label(String(b["name"]), int(28 * tk), col.lerp(Color.WHITE, 0.35), 5)
 	n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	n.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -302,10 +400,10 @@ func _card(b: Dictionary) -> Button:
 	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(line)
-	var d := UI.label(String(b["desc"]), 20, UI.CREAM, 4)
+	var d := UI.label(String(b["desc"]), int(20 * tk), UI.CREAM, 4)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	d.custom_minimum_size = Vector2(290, 0)
+	d.custom_minimum_size = Vector2(cw - 50.0, 0)
 	d.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vb.add_child(d)
 	if String(b["id"]) == "altar_new":
@@ -315,7 +413,7 @@ func _card(b: Dictionary) -> Button:
 			var tot := UI.label(tr("So far: -%d health / +%d%% damage") % [10 * nn, 15 * nn], 18, Color(0.75, 0.82, 1.0), 4)
 			tot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			tot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			tot.custom_minimum_size = Vector2(290, 0)
+			tot.custom_minimum_size = Vector2(cw - 50.0, 0)
 			tot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			tot.name = "AltarTotal"
 			vb.add_child(tot)
@@ -387,7 +485,7 @@ func _choose(id: String, btn: Control) -> void:
 	if not _choosing:
 		return
 	_choosing = false
-	if not id.begins_with("altar_") or id == "altar_new":
+	if (not id.begins_with("altar_") or id == "altar_new") and id != "evo_skip":
 		GameData.run_boons.append(id)   # Yeniay run boyunca sayılır (hero.gd)
 	if id.begins_with("cj_") or id.begins_with("op_"):
 		load("res://scripts/achievements.gd").unlock("DUO")

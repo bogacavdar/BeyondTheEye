@@ -29,6 +29,16 @@ const LIST := [
 	{"id": "MOON_BOND", "glyph": "☽", "col": Color(0.78, 0.86, 1.0), "name": ["Child of the Moon", "Ay'ın Çocuğu"], "desc": ["Reach the highest bond with Mother Moon.", "Ay Ana ile en yüksek bağa ulaş."]},
 	{"id": "SEAL_MASTER", "glyph": "♄", "col": Color(0.95, 0.8, 0.5), "name": ["Master of the Forge", "Örsün Ustası"], "desc": ["Master a seal at Saturn's forge.", "Satürn'ün örsünde bir mührü ustalaştır."]},
 	{"id": "ALMANAC_FULL", "glyph": "✎", "col": Color(1.0, 0.92, 0.75), "name": ["Keeper of the Almanac", "Almanak Bekçisi"], "desc": ["Fill in every page of the Almanac.", "Almanak'ın bütün sayfalarını doldur."]},
+	# Adım 19: silah evrimleri
+	{"id": "EVO_FIRST", "glyph": "✦", "col": Color(1.0, 0.78, 0.4), "name": ["A New Weapon", "Yeni Bir Silah"], "desc": ["Evolve a weapon.", "Bir silahı evrimleştir."]},
+	{"id": "EVO_PAIR", "glyph": "☍", "col": Color(0.75, 0.8, 1.0), "name": ["Two Paths of One Blade", "Tek Silahın İki Yolu"], "desc": ["Find both evolutions of one weapon.", "Bir silahın iki evrimini de bul."]},
+	{"id": "EVO_ALL", "glyph": "✺", "col": Color(1.0, 0.9, 0.6), "name": ["Smith of the Sky", "Göğün Demircisi"], "desc": ["Find all twelve weapon evolutions.", "On iki silah evriminin hepsini bul."]},
+	# Adım 20: gizli final sonları. Gizli: kazanılana dek adı ve açıklaması görünmez; açıklama adı anmaz.
+	# Adım 18: gizli odalar
+	{"id": "HIDDEN_FIRST", "glyph": "✧", "col": Color(0.86, 0.9, 1.0), "name": ["The Narrow Door", "Dar Kapı"], "desc": ["Find your first hidden chamber.", "İlk gizli odayı bul."]},
+	{"id": "LEAVES_ALL", "glyph": "✎", "col": Color(1.0, 0.9, 0.7), "name": ["Familiar Handwriting", "Tanıdık El Yazısı"], "desc": ["Gather all six Archive leaves.", "Altı arşiv yaprağının hepsini topla."]},
+	{"id": "ENDING_NAME", "hidden": true, "glyph": "✦", "col": Color(0.98, 0.88, 0.58), "name": ["The Thirteenth Light", "On Üçüncü Işık"], "desc": ["Chose to stay in the sky.", "Gökte kalmayı seçtin."]},
+	{"id": "ENDING_NAMELESS", "hidden": true, "glyph": "✧", "col": Color(0.92, 0.9, 0.82), "name": ["Light for the Twelve", "On İkiye Işık"], "desc": ["Chose to be forgotten.", "Unutulmayı seçtin."]},
 ]
 
 

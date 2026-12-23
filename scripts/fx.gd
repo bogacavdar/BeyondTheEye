@@ -3,6 +3,7 @@ extends Node
 ## Hit-stop, ekran sarsıntısı, kan, yerdeki kan izleri, et parçaları,
 ## kıvılcımlar, iz mermileri ve anlık ışık patlamaları burada.
 
+const GameData = preload("res://scripts/game_data.gd")
 var camera = null
 var world: Node3D = null
 
@@ -181,6 +182,16 @@ func time_fx_active() -> bool:
 func shake(amount: float) -> void:
 	if camera != null and is_instance_valid(camera):
 		camera.add_trauma(amount)
+
+
+## Yöne duyarlı sarsıntı: kamera önce darbenin geldiği yöne itilir, sonra yay gibi toparlanır (güç aynı, ayardan kısılır)
+func shake_dir(amount: float, dir: Vector3) -> void:
+	if camera == null or not is_instance_valid(camera):
+		return
+	if GameData.legacy_hitfx or not camera.has_method("add_trauma_dir"):
+		camera.add_trauma(amount)
+	else:
+		camera.add_trauma_dir(amount, dir)
 
 
 # ---------------------------------------------------------------- parçacıklar

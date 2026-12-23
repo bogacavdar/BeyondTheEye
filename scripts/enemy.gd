@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const EnemyPose = preload("res://scripts/enemy_pose.gd")
 ## DÜŞMANLAR: burçların bozulmasıyla karanlığa dönmüş yıldız ruhları. 4 tip:
 ##   shade  · GÖLGE    : yakın dövüşçü. Pençe (parry'lenir) + arada bir parry'lenemeyen yırtma.
 ##   caster · KÂHİN    : uzak durur, 3'lü ışık mermisi atar (parry'lenemez, atılarak kaçılır).
@@ -15,8 +16,19 @@ const Elements = preload("res://scripts/elements.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const SlashFx = preload("res://scripts/slash_fx.gd")
 const HitFx = preload("res://scripts/hit_fx.gd")
+const ImpactFx = preload("res://scripts/impact_fx.gd")
 const PARRY_COL := Color(1.0, 0.72, 0.2)
 const DANGER_COL := Color(1.0, 0.1, 0.18)
+# bölge: [kenar ışığı gücü, rengi, gölgede taban aydınlığı]. Koyu zeminde güçlü, açık zeminde zayıf; renk odanın temasından.
+const RIM := {
+	"aries": [1.5, Vector3(0.8, 0.36, 0.2), 0.03], "taurus": [0.22, Vector3(0.62, 0.6, 0.34), 0.0],
+	"gemini": [0.12, Vector3(0.4, 0.5, 0.85), 0.0], "cancer": [0.55, Vector3(0.22, 0.6, 0.68), 0.01],
+	"leo": [0.25, Vector3(0.85, 0.55, 0.22), 0.0], "virgo": [0.55, Vector3(0.4, 0.68, 0.48), 0.01],
+	"libra": [0.3, Vector3(0.6, 0.42, 0.55), 0.0], "scorpio": [0.8, Vector3(0.36, 0.42, 0.85), 0.018],
+	"sagittarius": [0.18, Vector3(0.5, 0.42, 0.75), 0.0], "capricorn": [0.12, Vector3(0.4, 0.55, 0.75), 0.0],
+	"aquarius": [0.65, Vector3(0.22, 0.48, 0.85), 0.012], "pisces": [0.65, Vector3(0.5, 0.36, 0.82), 0.012],
+}
+const FACE_FILL := 0.15   # yüz ve başa kameraya dönük yumuşak dolgu
 
 var kind := "shade"       # dövüş rolü: shade / caster / leaper / brute
 var zone := "aries"       # bölge: rol aynı kalır, görünüş ve mekanik bölgeye göre değişir
@@ -64,6 +76,9 @@ var _burn_acc := 0.0
 var _burn_fx: CPUParticles3D       # yanarken üstünden yükselen alev
 var _stun_fx: Node3D               # sersemken başının çevresinde dönen yıldızlar
 var _flinch := 0.0          # vurulunca geriye esneme
+var _flinch_dir := Vector3.ZERO   # Adım 16: darbenin geldiği yön (dünya); esneme bu yöne
+var _flinch_k := 0.45            # iri düşman az ve ağır, hafif düşman çok ve savrulur
+var _react_tw: Tween             # ezilme tween'i: ölümde durdurulur (yoksa ölçeği geri büyütür)
 var _charge_traveled := 0.0
 var _charge_hit := false
 var shield_node: Node3D
@@ -123,6 +138,13 @@ var tele: MeshInstance3D
 var tele_mat: StandardMaterial3D
 var hp_bar: MeshInstance3D
 var hp_mat: ShaderMaterial
+var _bar_prof := PackedFloat32Array()   # GÖRÜNÜRLÜK: 16 yön için modelin ekrandaki tepesi (can barı bunun üstünde durur)
+var _bar_y := -1.0
+var _eye_pts := PackedVector3Array()
+var _eye_box := AABB()
+static var _bar_cache := {}
+var _veils: Array = []                  # kendi malzemesini taşıyan parçalar (D23 parşömeni, D46 tülü): vuruşta gövdeyle parlar
+var _veil_mat: StandardMaterial3D
 var m_body: StandardMaterial3D
 var m_cloth: StandardMaterial3D
 var m_eye: StandardMaterial3D
@@ -513,7 +535,7 @@ func _tick_elder(delta: float) -> void:
 	if _armor_t >= 3.0 and _armor_st < 5:
 		_armor_t = 0.0
 		_armor_st += 1
-		Sfx.play("parry", -14.0, 0.05, 0, 2.2)
+		Sfx.play_at(global_position, "parry", -14.0, 0.05, 0, 2.2)
 	if _ice_plates != null:
 		for i in _ice_plates.get_child_count():
 			(_ice_plates.get_child(i) as Node3D).visible = i < _armor_st
@@ -619,7 +641,7 @@ func _tick_keeper(delta: float) -> void:
 	var r := SlashFx.make(0.0, TAU, 0.3, 7.0, Color(0.4, 1.0, 0.8), 0.4)
 	get_parent().add_child(r)
 	r.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.2, 0))
-	Sfx.play("parry", -10.0, 0.05, 0, 1.2)
+	Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 1.2)
 
 
 ## SESSİZ HASAT yaratıkları:
@@ -649,11 +671,17 @@ func _virgo_variant() -> void:
 			max_hp = 230.0
 
 
+var _heal_glow := 0.0   # Hasır Dev yenilenirken yeni modelde gövde ve çekirdek ışıması
+
+
 func _tick_wicker(delta: float) -> void:
 	_calm += delta
 	if _calm > 2.5 and hp < max_hp and state != "spawn":
 		hp = minf(hp + max_hp * 0.04 * delta, max_hp)
 		m_body.emission_energy_multiplier = 0.6 + 0.4 * sin(_t * 8.0)
+		_heal_glow = 0.6 + 0.4 * sin(_t * 8.0)
+	else:
+		_heal_glow = 0.0
 
 
 ## GÜNEŞ SARAYI yaratıkları:
@@ -726,7 +754,7 @@ func _tick_crown_caster(delta: float) -> void:
 	get_parent().add_child(ln)
 	ln.global_transform = Transform3D(Basis.IDENTITY, best.global_position + Vector3(0, 2.2 * float(best.size_k), 0))
 	Fx.flash_light(global_position + Vector3(0, 2.2, 0), Color(1.0, 0.8, 0.35), 4.0, 4.0, 0.3)
-	Sfx.play("parry", -10.0, 0.05, 0, 1.4)
+	Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 1.4)
 
 
 func give_crown(dur: float) -> void:
@@ -800,7 +828,7 @@ func lost_twin() -> void:
 		a["cd"] = float(a["cd"]) * 0.6
 	_base_body = Color(1.0, 0.2, 0.15)
 	_base_cloth = Color(0.8, 0.1, 0.1)
-	Sfx.play("enemyattack", -4.0, 0.05, 0, 0.7)
+	Sfx.play_at(global_position, "enemyattack", -4.0, 0.05, 0, 0.7)
 	Fx.flash_light(global_position + Vector3(0, 1.5, 0), Color(1.0, 0.2, 0.15), 5.0, 5.0, 0.4)
 
 
@@ -854,7 +882,7 @@ func _build() -> void:
 	m_eye.albedo_color = Color.BLACK
 	m_eye.emission_enabled = true
 	m_eye.emission = Color(1.0, 0.35, 0.15) if kind != "caster" else Color(0.5, 0.8, 1.0)
-	m_eye.emission_energy_multiplier = 3.0
+	m_eye.emission_energy_multiplier = 1.6
 	m_claw = _m(Color(0.15, 0.08, 0.2), 0.4)
 	m_claw.emission_enabled = true
 	m_claw.emission = m_eye.emission
@@ -876,11 +904,20 @@ func _build() -> void:
 		m_claw.emission = Color(1.0, 0.4, 0.08)
 		match kind:
 			"caster":
-				_build_seer()
+				if legacy_seer:
+					_build_seer()
+				else:
+					_build_mars_seer()
 			"leaper":
-				_build_ram()
+				if legacy_ram:
+					_build_ram()
+				else:
+					_build_ember_ram()
 			"brute":
-				_build_champion()
+				if legacy_champion:
+					_build_champion()
+				else:
+					_build_mars_champion()
 			_:
 				if legacy_imp:
 					_build_imp()
@@ -890,116 +927,227 @@ func _build() -> void:
 		m_eye.emission = Color(0.75, 1.0, 0.35)
 		m_claw.emission = Color(0.5, 0.9, 0.3)
 		if pebble:
-			_build_pebble()
+			if legacy_pebble:
+				_build_pebble()
+			else:
+				_build_rose_pebble()
 		else:
 			match kind:
 				"caster":
-					_build_priestess()
+					if legacy_priestess:
+						_build_priestess()
+					else:
+						_build_pleiad_priestess()
 				"leaper":
-					_build_burrower()
+					if legacy_burrower:
+						_build_burrower()
+					else:
+						_build_rosenose_mole()
 				"brute":
-					_build_golem()
+					if legacy_golem:
+						_build_golem()
+					else:
+						_build_rosecrown_golem()
 				_:
-					_build_thorn()
+					if legacy_thorn:
+						_build_thorn()
+					else:
+						_build_rose_thorn()
 	elif zone == "gemini":
 		m_eye.emission = Color(0.6, 0.85, 1.0)
 		m_claw.emission = Color(0.7, 0.85, 1.0)
 		match kind:
 			"caster":
-				_build_herald()
+				if legacy_herald:
+					_build_herald()
+				else:
+					_build_windwing_herald()
 			"leaper":
-				_build_stormbird()
+				if legacy_stormbird:
+					_build_stormbird()
+				else:
+					_build_twinhead_eagle()
 			"brute":
-				_build_mguard()
+				if legacy_mguard:
+					_build_mguard()
+				else:
+					_build_mirror_guard()
 			_:
-				_build_wraith()
+				if legacy_wraith:
+					_build_wraith()
+				else:
+					_build_mirror_wraith()
 	elif zone == "pisces":
 		m_eye.emission = Color(0.55, 1.0, 1.0)
 		m_body.albedo_color = Color(0.92, 0.82, 1.0)
 		match kind:
 			"caster":
-				_build_siren()
+				if legacy_siren:
+					_build_siren()
+				else:
+					_build_sea_siren()
 			"leaper":
-				_build_seahorse()
+				if legacy_seahorse:
+					_build_seahorse()
+				else:
+					_build_foam_seahorse()
 			"brute":
-				_build_leviathan()
+				if legacy_leviathan:
+					_build_leviathan()
+				else:
+					_build_leviathan_pup()
 			_:
-				_build_koi()
+				if legacy_koi:
+					_build_koi()
+				else:
+					_build_dream_koi()
 	elif zone == "aquarius":
 		m_eye.emission = Color(0.6, 1.0, 1.0)
 		m_body.albedo_color = Color(0.78, 0.74, 1.0)
 		match kind:
 			"caster":
-				_build_tesla()
+				if legacy_tesla:
+					_build_tesla()
+				else:
+					_build_storm_sage()
 			"leaper":
-				_build_urnbearer()
+				if legacy_urnbearer:
+					_build_urnbearer()
+				else:
+					_build_urn_bearer()
 			"brute":
-				_build_conductor()
+				if legacy_conductor:
+					_build_conductor()
+				else:
+					_build_conductor_golem()
 			_:
-				_build_sprite()
+				if legacy_sprite:
+					_build_sprite()
+				else:
+					_build_storm_sprite()
 	elif zone == "capricorn":
 		m_eye.emission = Color(0.4, 1.0, 0.9)
 		m_body.albedo_color = Color(0.2, 0.26, 0.3)
 		match kind:
 			"caster":
-				_build_hermit_ice()
+				if legacy_icehermit:
+					_build_hermit_ice()
+				else:
+					_build_ice_hermit()
 			"leaper":
-				_build_roller()
+				if legacy_roller:
+					_build_roller()
+				else:
+					_build_snow_roller()
 			"brute":
-				_build_elder()
+				if legacy_elder:
+					_build_elder()
+				else:
+					_build_patient_giant()
 			_:
-				_build_goat()
+				if legacy_goat:
+					_build_goat()
+				else:
+					_build_frost_goat()
 	elif zone == "sagittarius":
 		m_eye.emission = Color(1.0, 0.85, 0.45)
 		m_body.albedo_color = Color(0.42, 0.3, 0.72)
 		m_cloth.albedo_color = Color(0.35, 0.25, 0.6)
 		match kind:
 			"caster":
-				_build_archer()
+				if legacy_archer:
+					_build_archer()
+				else:
+					_build_star_archer()
 			"leaper":
-				_build_hawk()
+				if legacy_hawk:
+					_build_hawk()
+				else:
+					_build_hunter_hawk()
 			"brute":
-				_build_siege()
+				if legacy_siege:
+					_build_siege()
+				else:
+					_build_siege_giant()
 			_:
-				_build_lancer()
+				if legacy_lancer:
+					_build_lancer()
+				else:
+					_build_star_lancer()
 	elif zone == "scorpio":
 		m_eye.emission = Color(0.5, 1.0, 0.3)
 		m_body.albedo_color = Color(0.12, 0.1, 0.16)
 		match kind:
 			"caster":
-				_build_spitter()
+				if legacy_spitter:
+					_build_spitter()
+				else:
+					_build_acid_spitter()
 			"leaper":
-				_build_mimic()
+				if legacy_mimic:
+					_build_mimic()
+				else:
+					_build_dead_mimic()
 			"brute":
-				_build_grabber()
+				if legacy_grabber:
+					_build_grabber()
+				else:
+					_build_claw_titan()
 			_:
-				_build_stinger()
+				if legacy_stinger:
+					_build_stinger()
+				else:
+					_build_venom_stinger()
 	elif zone == "libra":
 		m_eye.emission = Color(1.0, 0.85, 0.6)
 		m_body.albedo_color = Color(0.3, 0.7, 0.58)
 		m_cloth.albedo_color = Color(0.55, 0.42, 0.3)
 		match kind:
 			"caster":
-				_build_keeper()
+				if legacy_keeper:
+					_build_keeper()
+				else:
+					_build_scale_keeper()
 			"leaper":
-				_build_dancer()
+				if legacy_dancer:
+					_build_dancer()
+				else:
+					_build_feather_dancer()
 			"brute":
-				_build_counterweight()
+				if legacy_counterweight:
+					_build_counterweight()
+				else:
+					_build_counterweight_golem()
 			_:
-				_build_arbiter()
+				if legacy_arbiter:
+					_build_arbiter()
+				else:
+					_build_jade_arbiter()
 	elif zone == "virgo":
 		m_eye.emission = Color(0.4, 1.0, 0.85)
 		m_body.albedo_color = Color(0.9, 0.9, 0.95)
 		m_cloth.albedo_color = Color(0.55, 0.5, 0.78)
 		match kind:
 			"caster":
-				_build_archivist()
+				if legacy_archivist:
+					_build_archivist()
+				else:
+					_build_porcelain_archivist()
 			"leaper":
-				_build_sower()
+				if legacy_sower:
+					_build_sower()
+				else:
+					_build_seed_sower()
 			"brute":
-				_build_wicker()
+				if legacy_wicker:
+					_build_wicker()
+				else:
+					_build_wicker_giant()
 			_:
-				_build_reaper()
+				if legacy_reaper:
+					_build_reaper()
+				else:
+					_build_porcelain_reaper()
 	elif zone == "leo":
 		m_eye.emission = Color(1.0, 0.85, 0.3)
 		# altın post: koyu silüet yerine açık altın (mor zeminde kahverengi görünmesin)
@@ -1007,25 +1155,49 @@ func _build() -> void:
 		m_cloth.albedo_color = Color(0.9, 0.62, 0.3)
 		match kind:
 			"caster":
-				_build_sunpriest()
+				if legacy_sunpriest:
+					_build_sunpriest()
+				else:
+					_build_sunhalo_priest()
 			"leaper":
-				_build_stalker()
+				if legacy_stalker:
+					_build_stalker()
+				else:
+					_build_mirage_lioness()
 			"brute":
-				_build_nemean()
+				if legacy_nemean:
+					_build_nemean()
+				else:
+					_build_nemean_lion()
 			_:
-				_build_cub()
+				if legacy_cub:
+					_build_cub()
+				else:
+					_build_sunmane_cub()
 	elif zone == "cancer":
 		m_eye.emission = Color(0.4, 0.95, 1.0)
 		m_claw.emission = Color(1.0, 0.5, 0.35)
 		match kind:
 			"caster":
-				_build_tideoracle()
+				if legacy_tideoracle:
+					_build_tideoracle()
+				else:
+					_build_wavecrown_oracle()
 			"leaper":
-				_build_jelly()
+				if legacy_jelly:
+					_build_jelly()
+				else:
+					_build_moonbell_jelly()
 			"brute":
-				_build_hermit()
+				if legacy_hermit:
+					_build_hermit()
+				else:
+					_build_conch_hermit()
 			_:
-				_build_shellguard()
+				if legacy_shellguard:
+					_build_shellguard()
+				else:
+					_build_pearlshell_soldier()
 	else:
 		match kind:
 			"caster":
@@ -1037,7 +1209,8 @@ func _build() -> void:
 			_:
 				_build_shade()
 
-	if not pebble and (legacy_imp or zone != "aries" or kind != "shade"):
+	var modeled := zone == "aries" and ((kind == "caster" and not legacy_seer) or (kind == "leaper" and not legacy_ram) or (kind == "brute" and not legacy_champion) or (kind not in ["caster", "leaper", "brute"] and not legacy_imp)) or (zone == "taurus" and not pebble and ((kind not in ["caster", "leaper", "brute"] and not legacy_thorn) or (kind == "caster" and not legacy_priestess) or (kind == "leaper" and not legacy_burrower) or (kind == "brute" and not legacy_golem))) or (zone == "gemini" and ((kind == "shade" and not legacy_wraith) or (kind == "caster" and not legacy_herald) or (kind == "leaper" and not legacy_stormbird) or (kind == "brute" and not legacy_mguard))) or (zone == "cancer" and ((kind == "shade" and not legacy_shellguard) or (kind == "caster" and not legacy_tideoracle) or (kind == "leaper" and not legacy_jelly) or (kind == "brute" and not legacy_hermit))) or (zone == "leo" and ((kind == "shade" and not legacy_cub) or (kind == "caster" and not legacy_sunpriest) or (kind == "leaper" and not legacy_stalker) or (kind == "brute" and not legacy_nemean))) or (zone == "virgo" and ((kind == "shade" and not legacy_reaper) or (kind == "caster" and not legacy_archivist) or (kind == "leaper" and not legacy_sower) or (kind == "brute" and not legacy_wicker))) or (zone == "libra" and ((kind == "shade" and not legacy_arbiter) or (kind == "caster" and not legacy_keeper) or (kind == "leaper" and not legacy_dancer) or (kind == "brute" and not legacy_counterweight))) or (zone == "scorpio" and ((kind == "shade" and not legacy_stinger) or (kind == "caster" and not legacy_spitter) or (kind == "leaper" and not legacy_mimic) or (kind == "brute" and not legacy_grabber))) or (zone == "sagittarius" and ((kind == "shade" and not legacy_lancer) or (kind == "caster" and not legacy_archer) or (kind == "leaper" and not legacy_hawk) or (kind == "brute" and not legacy_siege))) or (zone == "capricorn" and ((kind == "shade" and not legacy_goat) or (kind == "caster" and not legacy_icehermit) or (kind == "leaper" and not legacy_roller) or (kind == "brute" and not legacy_elder))) or (zone == "aquarius" and ((kind == "shade" and not legacy_sprite) or (kind == "caster" and not legacy_tesla) or (kind == "leaper" and not legacy_urnbearer) or (kind == "brute" and not legacy_conductor))) or (zone == "pisces" and ((kind not in ["caster", "leaper", "brute"] and not legacy_koi) or (kind == "caster" and not legacy_siren) or (kind == "leaper" and not legacy_seahorse) or (kind == "brute" and not legacy_leviathan)))
+	if not pebble and not modeled:
 		preload("res://scripts/zodiac_mantle.gd").equip(vis, zone, kind)
 	_claw_base = m_claw.emission
 	_eye_base = m_eye.emission
@@ -1067,6 +1240,71 @@ func _build() -> void:
 	hp_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hp_bar.position.y = 2.55 * size_k
 	add_child(hp_bar)
+	_bar_profile()
+	_place_bar(1.0)
+
+
+## CAN BARI YERİ: sabit yükseklik yerine modelin kendi tepesi (simge, hale, silah dahil). Kamera yukarıdan baktığı için arkada
+## duran parçalar ekranda daha yukarı düşer; 16 yön için barın genişliği içindeki en yüksek nokta bir kez hesaplanır ve tür başına
+## saklanır. Animasyon kareleri ölçülmez, bu yüzden bar zıplamaz.
+const BAR_UP := 0.903   # kamera eğimi: geriye 1 m, ekranda yukarı 0,903 m yüksekliğe denk (kamera 9, 11.5, 9)
+func _bar_profile() -> void:
+	var parts: Array = vis.find_children("*", "MeshInstance3D", true, false)
+	var key := "%s:%s:%s:%s:%d" % [zone, kind, pebble, elite, parts.size()]
+	if _bar_cache.has(key):
+		_bar_prof = _bar_cache[key]
+		return
+	if arm_l != null and arm_r != null:
+		arm_l.rotation.x = 0.25
+		arm_r.rotation.x = 0.25
+	var inv := vis.global_transform.affine_inverse()
+	var cells := {}
+	for m: MeshInstance3D in parts:
+		if m.mesh == null or not m.is_visible_in_tree():
+			continue
+		var xf := inv * m.global_transform
+		for i in m.mesh.get_surface_count():
+			var vs: PackedVector3Array = m.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			for j in range(0, vs.size(), maxi(1, vs.size() / 2500)):
+				var v: Vector3 = xf * vs[j]
+				var c := Vector2i(roundi(v.x * 8.0), roundi(v.z * 8.0))
+				if v.y > float(cells.get(c, -9.0)):
+					cells[c] = v.y
+	var half := (0.85 if kind == "brute" else 0.55) / maxf(size_k, 0.1) + 0.06
+	for k in 16:
+		var a := TAU * float(k) / 16.0
+		var top := 0.6
+		for c: Vector2i in cells:
+			var x := float(c.x) / 8.0
+			var z := float(c.y) / 8.0
+			var wx := x * cos(a) + z * sin(a)
+			var wz := z * cos(a) - x * sin(a)
+			if absf(wx - wz) * 0.7071 <= half:
+				top = maxf(top, float(cells[c]) - BAR_UP * 0.7071 * (wx + wz))
+		_bar_prof.append(top)
+	_bar_cache[key] = _bar_prof
+
+
+func _place_bar(k: float) -> void:
+	if _bar_prof.size() != 16:
+		return
+	var f := fposmod(body_root.rotation.y / TAU, 1.0) * 16.0
+	var i := int(f) % 16
+	var y := lerpf(_bar_prof[i], _bar_prof[(i + 1) % 16], f - floorf(f)) * size_k + 0.24
+	y += clampf(vis.position.y, 0.0, 0.6) if state != "spawn" else (0.35 if kind == "caster" else 0.0)
+	_bar_y = y if _bar_y < 0.0 else lerpf(_bar_y, y, k)
+	var out := _bar_y
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam != null and not cam.is_position_behind(global_position):
+		# çok uzun model odanın üst kenarındayken bar ekrandan taşmasın
+		var lim := get_viewport().get_visible_rect().size.y * 0.05
+		var p1 := cam.unproject_position(global_position + Vector3(0, out, 0)).y
+		var p0 := cam.unproject_position(global_position).y
+		if p1 < lim and p0 > lim and p0 - p1 > 1.0:
+			out *= (p0 - lim) / (p0 - p1)
+	hp_bar.position.y = out
+	if affix_lbl != null:
+		affix_lbl.position.y = out + 0.3
 
 
 func _build_shade() -> void:
@@ -1198,13 +1436,78 @@ func _build_ember_imp() -> void:
 	vis.add_child(figure)
 	arm_l = figure.find_child("ArmL",true,false)
 	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
+var legacy_seer := false
+
+
+func _build_mars_seer() -> void:
+	# MARS KÂHİNİ: obsidyen cüppe, kıvrık boynuzlu koç kafatası maskesi, önünde kor küresi
+	var figure := preload("res://assets/models3d/mars_seer.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Ateş küresi sağ elin önündedir, kolla birlikte hareket eder ve kendi ışımasını taşır.
+	var orb: MeshInstance3D = figure.find_child("Orb",true,false)
+	var fire := ShaderMaterial.new()
+	fire.shader = preload("res://shaders/seer_fireball.gdshader")
+	orb.set_surface_override_material(0, fire)
+	_flame(orb, Vector3.ZERO, 14, 0.25)
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.5, 0.15)
+	l.light_energy = 0.8
+	l.omni_range = 3.0
+	orb.add_child(l)
+
+
+var legacy_ram := false
+
+
+func _build_ember_ram() -> void:
+	# KOR KOÇU: kül yünlü, kemik kaideli sarmal boynuzlu, obsidyen alınlı, kor toynaklı hücum koçu
+	var figure := preload("res://assets/models3d/ember_ram.glb").instantiate()
+	vis.add_child(figure)
+	_dress_obsidian(figure)
+	# Koçun kolu yok; animasyon kodu için boş düğümler eski modeldeki gibi kalır.
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	vis.add_child(arm_l)
+	vis.add_child(arm_r)
+
+
+## Kendi malzemesini taşıyan parçalar vuruşta gövdeyle aynı renkte parlar; parlama bitince kaplama kalkar, malzeme aynen kalır.
+func _flash_veils() -> void:
+	if _veils.is_empty():
+		return
+	var f := _flash * _flash
+	if f > 0.004 and _veil_mat == null:
+		_veil_mat = StandardMaterial3D.new()
+		_veil_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_veil_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_veil_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		_veil_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	for m: MeshInstance3D in _veils:
+		m.material_overlay = _veil_mat if f > 0.004 else null
+	if f > 0.004:
+		_veil_mat.albedo_color = Color(3.8 * f, 3.46 * f, 2.85 * f, 1.0)
+
+
+func _dress_obsidian(figure: Node) -> void:
 	for part in figure.find_children("*","MeshInstance3D",true,false):
+		if String(part.name).begins_with("Veil") and zone != "scorpio":   # D31'in kese zarı ince ve saydam kalır
+			_veils.append(part)
 		for surface in part.mesh.get_surface_count():
 			var mat: Material = part.mesh.surface_get_material(surface)
 			match mat.resource_name:
-				"Ember": part.set_surface_override_material(surface,m_eye)
+				"Ember":
+					part.set_surface_override_material(surface,m_eye)
+					if String(part.name) == "Torso":
+						_eye_pts = part.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+						_eye_box = part.get_aabb()
 				"Talons": part.set_surface_override_material(surface,m_claw)
-				"Obsidian":
+				"Obsidian", "Moss":
 					if _obsidian == null:
 						_obsidian = ShaderMaterial.new()
 						_obsidian.shader = preload("res://shaders/ember_obsidian.gdshader")
@@ -1212,9 +1515,42 @@ func _build_ember_imp() -> void:
 						_obsidian.set_shader_parameter("magma", mat.emission_texture)
 						_obsidian.set_shader_parameter("polish", mat.roughness_texture)
 						_obsidian.next_pass = m_body.next_pass
+						if mat.resource_name == "Moss":
+							_obsidian.set_shader_parameter("metal", 0.0)
 					part.set_surface_override_material(surface, _obsidian)
-	m_eye.albedo_color = Color("ff6919")
-	m_claw.albedo_color = Color("932913")
+	# GÖRÜNÜRLÜK: koyu odalarda koyu gövdeler zeminden kenar ışığıyla ayrılır (oda aydınlatması aynı kalır).
+	if _obsidian != null and not _eye_pts.is_empty():
+		# Baş, gözlerin çevresindeki küre: önde ve yukarıda kalan göz noktalarının ortası.
+		# Zehirli İğne ve Kıskaçlı Titan'da kuyruk ucu da m_eye: orada yalnız öndeki gözler alınır.
+		var up := 0.0 if zone == "scorpio" and kind in ["shade", "brute"] else 1.0
+		var hi := -1e9
+		for v in _eye_pts:
+			hi = maxf(hi, up * v.y - 0.5 * v.z)
+		var sum := Vector3.ZERO
+		var cnt := 0
+		for v in _eye_pts:
+			if up * v.y - 0.5 * v.z > hi - 0.14 * _eye_box.size.y:
+				sum += v
+				cnt += 1
+		var hc := sum / float(cnt)
+		_obsidian.set_shader_parameter("head", Vector4(hc.x, hc.y, hc.z, clampf(_eye_box.size.y * 0.27, 0.35, 0.8)))
+		_obsidian.set_shader_parameter("fill", FACE_FILL)
+		_eye_pts = PackedVector3Array()
+	if RIM.has(zone) and _obsidian != null:
+		_obsidian.set_shader_parameter("rim", RIM[zone][0])
+		_obsidian.set_shader_parameter("rim_col", RIM[zone][1])
+		_obsidian.set_shader_parameter("lift", RIM[zone][2])
+	if zone == "aries":
+		m_eye.albedo_color = Color("ff6919")
+		m_claw.albedo_color = Color("932913")
+	elif zone == "taurus":
+		m_claw.albedo_color = Color("a3345c")
+	elif zone == "gemini":
+		m_claw.albedo_color = Color("9fb6d8")
+	elif zone == "cancer":
+		m_claw.albedo_color = Color("8fe0dc")
+	elif zone == "leo":
+		m_claw.albedo_color = Color("ffb448")
 
 
 func _build_imp() -> void:
@@ -1308,6 +1644,20 @@ func _build_ram() -> void:
 	vis.add_child(arm_r)
 
 
+var legacy_champion := false
+
+
+func _build_mars_champion() -> void:
+	# MARS ŞAMPİYONU: koç kafatası miğferli obsidyen zırhlı dev; sol kolda kor halkalı kalkan, sağ yumrukta çift ağızlı balta
+	var figure := preload("res://assets/models3d/mars_champion.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Blok hareketi kalkan düğümünü öne iter; düğüm kolun yerelinde z=-0.3'te durur.
+	shield_node = arm_l.find_child("Shield",true,false)
+
+
 func _build_champion() -> void:
 	# MARS SAVAŞÇISI: tunç zırhlı, koç başlı dev; solda kalkan, sağda balta
 	var bronze := _bronze()
@@ -1369,6 +1719,18 @@ func _moss() -> StandardMaterial3D:
 	return _m(Color(0.2, 0.36, 0.12), 0.95)
 
 
+var legacy_thorn := false
+
+
+func _build_rose_thorn() -> void:
+	# GÜL DİKENİ: zümrüt sarmaşık gövde, yosunlu taş göğüs, pembe dikenler; başında yeşil kor gözlü açık bir gül
+	var figure := preload("res://assets/models3d/rose_thorn.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_thorn() -> void:
 	# DİKEN ÇALISI: birbirine dolanmış sarmaşık gövde, başında kırmızı bir gül
 	var vine := _m(Color(0.12, 0.22, 0.08), 0.8)
@@ -1400,6 +1762,26 @@ func _build_thorn() -> void:
 	arm_r = _arm(1.0, Vector3(0.32, 1.5, 0), 0.85)
 
 
+var legacy_priestess := false
+
+
+func _build_pleiad_priestess() -> void:
+	# ÜLKER RAHİBESİ: boğa boynuzlu başlık, zümrüt cüppe, taş omuz örtüsü, güller; sağ elde yeşil kristalli taş asa
+	var figure := preload("res://assets/models3d/pleiad_priestess.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Ülker: başlığın ve boynuzların üstünde dönen yedi yıldız (eski modeldeki gibi kodla kurulur).
+	_halo = Node3D.new()
+	_halo.position = Vector3(0, 2.8, 0)
+	vis.add_child(_halo)
+	var star: StandardMaterial3D = Fx.emissive(Color(0.8, 0.95, 1.0), 6.0)
+	for i in 7:
+		var a := TAU * float(i) / 7.0
+		_part(_halo, _sph(0.055), Vector3(cos(a) * 0.32, sin(float(i) * 1.7) * 0.06, sin(a) * 0.32), star)
+
+
 func _build_priestess() -> void:
 	# ÜLKER RAHİBESİ: açık turkuaz cüppe, başının üstünde dönen yedi yıldız (Ülker), elinde asa
 	var robe := _m(Color(0.75, 0.88, 0.85), 0.7)
@@ -1428,6 +1810,19 @@ func _build_priestess() -> void:
 	_part(arm_r, _sph(0.13), Vector3(0.05, 0.62, 0.0), m_eye)
 
 
+var legacy_burrower := false
+
+
+func _build_rosenose_mole() -> void:
+	# GÜLBURUN KÖSTEBEK: yosunlu taş kabuklu kazıcı; plakalar arasında zümrüt kor kristaller, gül gibi açmış
+	# pembe yıldız burun, gül kırmızısı uzun pençeli kürek ön ayaklar (ArmL/ArmR)
+	var figure := preload("res://assets/models3d/rosenose_mole.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_burrower() -> void:
 	# TOPRAK KÖSTEBEĞİ: alçak, geniş, sırtı taş plakalı, kocaman kazıcı pençeli
 	var fur := _m(Color(0.3, 0.2, 0.12), 0.95)
@@ -1454,6 +1849,19 @@ func _build_burrower() -> void:
 	vis.add_child(arm_r)
 
 
+var legacy_golem := false
+
+
+func _build_rosecrown_golem() -> void:
+	# GÜLTAÇ GOLEMİ: yosunlu kaya dev, boynuz köklerinde gül çelengi, göğüste zümrüt kor kalp, omuzlarda kristaller,
+	# kristal boğumlu kaya yumruklar (ArmL/ArmR)
+	var figure := preload("res://assets/models3d/rosecrown_golem.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_golem() -> void:
 	# TAŞ GOLEM: üst üste yığılmış yosunlu kayalar, göğsünde yeşil kristal çekirdek, boğa boynuzları
 	var stone := _stone()
@@ -1477,6 +1885,20 @@ func _build_golem() -> void:
 		_part(a, _sph(0.32), Vector3(0, -1.0, 0), stone, Vector3(1.0, 0.9, 1.0))
 
 
+var legacy_pebble := false
+
+
+func _build_rose_pebble() -> void:
+	# GÜLÇAKIL: golemden kopan küçük kaya; yüzde zümrüt kor kristal, sırtta kıymıklar, tepede gül,
+	# gül kırmızısı boğa boynuzları ve pençeler (hazırlıkta uyarı rengine geçer)
+	var figure := preload("res://assets/models3d/rose_pebble.glb").instantiate()
+	figure.scale = Vector3.ONE * 1.22   # yalnız görsel: küçük gövde çimende kayboluyordu; çarpışma aynı
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_pebble() -> void:
 	# TAŞÇIK: golemin kopan parçası
 	var stone := _stone()
@@ -1494,6 +1916,20 @@ func _silver() -> StandardMaterial3D:
 	var m := _m(Color(0.85, 0.88, 0.95), 0.25)
 	m.metallic = 0.9
 	return m
+
+
+var legacy_wraith := false
+
+
+func _build_mirror_wraith() -> void:
+	# AYNAYÜZ: yarısı gümüş yarısı gece mavisi ikiz gölge; önde ayna maske, arkada karanlık ikiz maske,
+	# göğüste İkizler işareti, ellerde bıçak pençeler (hazırlıkta uyarı rengine geçer)
+	var figure := preload("res://assets/models3d/mirror_wraith.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
 
 
 func _build_wraith() -> void:
@@ -1516,6 +1952,19 @@ func _build_wraith() -> void:
 	_part(vis, eye, hp + Vector3(0.07, 0.02, 0.2), m_eye, Vector3(1.4, 0.7, 1.0))
 	arm_l = _arm(-1.0, Vector3(-0.36, 1.6, 0), 0.8)
 	arm_r = _arm(1.0, Vector3(0.36, 1.6, 0), 0.8)
+
+
+var legacy_herald := false
+
+
+func _build_windwing_herald() -> void:
+	# YELKANAT HABERCİSİ: kanatlı gümüş başlık, gece mavisi cüppe, ışıyan kuşak taşı; gümüş eldivenler ve
+	# ikiz yılanlı kanatlı asa (eldivenler, asa kanatları, yılan başları hazırlıkta uyarı rengine geçer; küre m_eye)
+	var figure := preload("res://assets/models3d/windwing_herald.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_herald() -> void:
@@ -1543,6 +1992,19 @@ func _build_herald() -> void:
 		var a := float(k) * 1.2
 		_part(arm_r, _sph(0.045), Vector3(0.05 + cos(a) * 0.08, 0.1 + float(k) * 0.09, sin(a) * 0.08), m_eye)
 	_part(arm_r, _sph(0.09), Vector3(0.05, 0.65, 0), m_claw)
+
+
+var legacy_stormbird := false
+
+
+func _build_twinhead_eagle() -> void:
+	# İKİZBAŞ KARTAL: iki yana bakan iki başlı gümüş fırtına kartalı, gece mavisi göğüs, ışıyan göğüs taşı;
+	# kanatlar kol düğümleri gibi çırpar, kanat uçları ve pençeler hazırlıkta uyarı rengine geçer
+	var figure := preload("res://assets/models3d/twinhead_eagle.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_stormbird() -> void:
@@ -1581,6 +2043,21 @@ func _build_stormbird() -> void:
 		_part(wn, tip, Vector3(s * 1.25, 0, 0.1), m_claw)
 
 
+var legacy_mguard := false
+
+
+func _build_mirror_guard() -> void:
+	# AYNAKALKAN MUHAFIZ: cilalı gümüş zırhlı dev, gece mavisi bel ve bacak zırhı, kaskta ve göğüste ışıyan buz mavisi;
+	# sol kolunda ayna kalkan. Ezme ve yere vurmada kalkan iki yumruk hazırlıkta uyarı rengine geçer. Oyunun aynası aynı.
+	var figure := preload("res://assets/models3d/mirror_guard.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
+	_build_guard_mirror()
+
+
 func _build_mguard() -> void:
 	# AYNA MUHAFIZI: gümüş zırhlı dev; kaldırınca parlayan büyük yuvarlak ayna
 	var silver := _silver()
@@ -1595,6 +2072,11 @@ func _build_mguard() -> void:
 	arm_l = _arm(-1.0, Vector3(-0.72, 1.65, 0), 0.9)
 	arm_r = _arm(1.0, Vector3(0.72, 1.65, 0), 0.9)
 	_part(arm_r, _sph(0.22), Vector3(0, -1.0, 0), silver, Vector3(1.0, 1.3, 1.0))
+	_build_guard_mirror()
+
+
+## Ayna Muhafızı'nın oyun aynası, kenar halkası, kubbesi ve ◈ simgesi (eski ve yeni modelde aynı).
+func _build_guard_mirror() -> void:
 	# ayna (ayna duruşunda parlar)
 	_mirror_node = MeshInstance3D.new()
 	var disk := CylinderMesh.new()
@@ -1715,9 +2197,35 @@ func _lion(sc: float, mane_n: int) -> Node3D:
 	return hd
 
 
+var legacy_cub := false
+
+
+func _build_sunmane_cub() -> void:
+	# GÜNEŞYELE YAVRUSU: dört ayaklı altın aslan yavrusu; alev turuncusu iri yele, yeleden taşan güneş ışınları,
+	# kehribar gözler (m_eye). Ön bacaklar ArmL/ArmR: dirsekten aşağı, pençe tırnakları m_claw (saldırıda uyarı rengi).
+	var figure := preload("res://assets/models3d/sunmane_cub.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_cub() -> void:
 	# SÜRÜ YAVRUSU: küçük, çevik aslan; yanında kardeşleri varsa güçlenir
 	_lion(0.8, 9)
+
+
+var legacy_sunpriest := false
+
+
+func _build_sunhalo_priest() -> void:
+	# GÜNEŞHALE RAHİBİ: sıcak beyaz cüppeli aslan başlı rahip; başın arkasında altın güneş halesi, göğüste ışıyan güneş
+	# madalyonu ve gözler (m_eye). Eller ve sağ eldeki güneş küresi m_claw (güneş ışını hazırlanırken sağ kol kalkar).
+	var figure := preload("res://assets/models3d/sunhalo_priest.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_sunpriest() -> void:
@@ -1748,9 +2256,35 @@ func _build_sunpriest() -> void:
 	_part(arm_r, _sph(0.12), Vector3(0, -1.2, -0.1), halo)
 
 
+var legacy_stalker := false
+
+
+func _build_mirage_lioness() -> void:
+	# KUMSERAP AVCISI: yelesiz, uzun bacaklı dişi aslan; kum altını post üstünde ışıyan serap bantları, alnında güneş
+	# tacı, kehribar gözler ve taç taşı (m_eye). Ön bacaklar ArmL/ArmR, pençe tırnakları m_claw.
+	var figure := preload("res://assets/models3d/mirage_lioness.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_stalker() -> void:
 	# SERAP AVCISI: ince, uzun bacaklı dişi aslan; kovalarken serap gibi görünmez olur
 	_lion(0.9, 0)
+
+
+var legacy_nemean := false
+
+
+func _build_nemean_lion() -> void:
+	# NEMEA ASLANI: dev, dört ayaklı altın aslan; çatlak altın taş plakalı post, derzleri kehribar ışır; alev yelenin
+	# perçem sırtları ve uçları ışır; kehribar gözler m_eye. Kalın ön bacaklar ArmL/ArmR, uzun tırnaklar m_claw.
+	var figure := preload("res://assets/models3d/nemean_lion.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_nemean() -> void:
@@ -1773,6 +2307,19 @@ func _porcelain() -> StandardMaterial3D:
 	return m
 
 
+var legacy_reaper := false
+
+
+func _build_porcelain_reaper() -> void:
+	# ORAKÇI: nane yeşili kapüşonlu cüppe, altın başak filigranlı fildişi ön panel; kapüşonda porselen maske, göz
+	# yarıkları m_eye. Uzun yenler ArmL/ArmR; porselen eller ve sağ eldeki orağın ağzı m_claw.
+	var figure := preload("res://assets/models3d/porcelain_reaper.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_reaper() -> void:
 	# ORAKÇI: porselen yüzlü, uzun etekli hasatçı; elinde orak
 	var por := _porcelain()
@@ -1790,6 +2337,21 @@ func _build_reaper() -> void:
 	_part(arm_r, _cone(0.025, 0.025, 1.3, 5), Vector3(0, -0.5, 0), m_cloth)
 	var blade := _part(arm_r, _cone(0.06, 0.0, 0.8, 4), Vector3(-0.35, -1.1, -0.1), silver, Vector3(1.0, 1.0, 0.25))
 	blade.rotation.z = 1.3
+
+
+var legacy_archivist := false
+
+
+func _build_porcelain_archivist() -> void:
+	# ARŞİVCİ: nane yeşili katmanlı bilge cüppesi, başak filigranlı fildişi ön panel; göğüste açık kitap, sayfaları
+	# nane ışığıyla parlar. Porselen baş, altın gözlük ardında gözler m_eye; uzun nane külah. Kitabı tutan porselen
+	# eller ArmL/ArmR, m_claw (mühür hazırlanırken kollar kalkar, uyarı rengine geçer).
+	var figure := preload("res://assets/models3d/porcelain_archivist.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
 
 
 func _build_archivist() -> void:
@@ -1815,6 +2377,22 @@ func _build_archivist() -> void:
 		pg.rotation.y = a
 
 
+var legacy_sower := false
+
+
+func _build_seed_sower() -> void:
+	# TOHUM EKİCİ: küçük porselen peri; nane yaprak tunik, sırtta altın damarlı dört yaprak kanat, tohumlu antenler,
+	# gözler m_eye. İnce porselen kollar ArmL/ArmR, tohum tutan eller m_claw.
+	var figure := preload("res://assets/models3d/seed_sower.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Revizyon 2: kanat zarı yarı saydam cam gibi; damarlar ışığı yakalar.
+	_obsidian.set_shader_parameter("glass", 1.0)
+	_obsidian.set_shader_parameter("glass_col", Vector3(1.0, 0.95, 0.8))
+
+
 func _build_sower() -> void:
 	# TOHUM EKİCİ: kanatlı, tohum keseli küçük porselen peri
 	var por := _porcelain()
@@ -1830,6 +2408,19 @@ func _build_sower() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_wicker := false
+
+
+func _build_wicker_giant() -> void:
+	# HASIR DEV: altın saman demetlerinden örülmüş iri dev; nane örgü ip bantları, göğüste örgü halka içinde ışıyan
+	# ruh çekirdeği ve gözler m_eye; örgü boynuzlar. Kalın örgü kollar ArmL/ArmR, saman tırnaklar m_claw.
+	var figure := preload("res://assets/models3d/wicker_giant.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_wicker() -> void:
@@ -1870,6 +2461,20 @@ func _bronze2() -> StandardMaterial3D:
 	return m
 
 
+var legacy_arbiter := false
+
+
+func _build_jade_arbiter() -> void:
+	# HAKEM: camgöbeği cüppe, fildişi ön panelde tunç terazi filigranı; taçlı tunç maske, göz yarıkları m_eye; tunç
+	# omuzluklar. Yeşim eller ArmL/ArmR, her elde düz tunç kılıç, ağızlar m_claw.
+	var figure := preload("res://assets/models3d/jade_arbiter.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
+
+
 func _build_arbiter() -> void:
 	# HAKEM: maskeli, iki kılıçlı yeşim yargıç; eşiyle bağlı (hasar ikisine bölünür)
 	var jade := _jade()
@@ -1885,6 +2490,20 @@ func _build_arbiter() -> void:
 	arm_r = _arm(1.0, Vector3(0.33, 1.55, 0), 0.55)
 	for a in [arm_l, arm_r]:
 		_part(a, BoxMesh.new(), Vector3(0, -0.85, -0.15), br, Vector3(0.05, 0.7, 0.08))
+
+
+var legacy_keeper := false
+
+
+func _build_scale_keeper() -> void:
+	# TERAZİ BEKÇİSİ: sivri kapüşonlu, uzun beyaz sakallı yaşlı bilge; camgöbeği cüppe, fildişi iç cüppede tunç terazi
+	# filigranı. Gözler ve kapüşon taşı m_eye. ArmL'de tepesi terazi olan tunç asa, ArmR'den zincirle sarkan tunç kefe;
+	# kefeler m_claw (hükmün uyarı rengi).
+	var figure := preload("res://assets/models3d/scale_keeper.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_keeper() -> void:
@@ -1905,6 +2524,20 @@ func _build_keeper() -> void:
 		_part(vis, _sph(0.12), Vector3(s * 0.45, 2.42, 0), jade, Vector3(1.0, 0.4, 1.0))
 
 
+var legacy_dancer := false
+
+
+func _build_feather_dancer() -> void:
+	# TÜY DANSÇISI: porselen dansçı, camgöbeği tüy pullu korse ve denizkızı etek, tunç kemer; sırtta tüy bıçaklarından
+	# iki yelpaze kanat, başta tunç gaga ve tüy tepelik, gözler m_eye. Açık porselen kollar ArmL/ArmR, parmak ucunda
+	# sivri tunç tüyler m_claw.
+	var figure := preload("res://assets/models3d/feather_dancer.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_dancer() -> void:
 	# TÜY DANSÇISI: uzun bacaklı, tüylü yeşim kuş-insan; ilk vuruştan zarifçe kaçar
 	var jade := _jade()
@@ -1921,6 +2554,20 @@ func _build_dancer() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_counterweight := false
+
+
+func _build_counterweight_golem() -> void:
+	# KARŞI AĞIRLIK GOLEMİ: camgöbeği yeşim gövde, oymalı tunç omuz zırhları, boynuzlu tunç miğfer; göğse gömülü yeşim
+	# terazi kefesi, gözler m_eye. Önkollar ArmL/ArmR, uçlarında iri tunç karşı ağırlık yumrukları, çivileri m_claw.
+	var figure := preload("res://assets/models3d/counterweight_golem.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
 
 
 func _build_counterweight() -> void:
@@ -1966,6 +2613,23 @@ func _scorp_tail(parent: Node3D, base: Vector3, sc: float) -> void:
 	_part(parent, _cone(0.08 * sc, 0.0, 0.3 * sc, 5), base + Vector3(0, 1.0 * sc, -0.05 * sc), _venom()).rotation.x = PI * 0.75
 
 
+var legacy_stinger := false
+
+
+func _build_venom_stinger() -> void:
+	# ZEHİRLİ İĞNE: parlak obsidyen kabuklu akrep, plaka aralarında ışıyan asit yeşili damarlar, köz turuncusu bacak
+	# uçları; sırttan öne kıvrılan halkalı kuyruğun ucunda ışıyan zehir kesesi ve gözler m_eye. Kıskaçlar ArmL/ArmR,
+	# ağızları m_claw.
+	var figure := preload("res://assets/models3d/venom_stinger.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Son tur: bacak ve kabuk kenarında ince turkuaz ışık (yalnız bu düşman)
+	_obsidian.set_shader_parameter("rim", 2.4)
+	_obsidian.set_shader_parameter("rim_col", Vector3(0.1, 0.85, 0.8))
+
+
 func _build_stinger() -> void:
 	# ZEHİRLİ İĞNE: küçük, hızlı akrep; iğnesi zehirler
 	var ch := _chitin()
@@ -1980,6 +2644,23 @@ func _build_stinger() -> void:
 		_part(a, _sph(0.12), Vector3(0, -0.5, -0.05), ch, Vector3(0.8, 0.6, 1.4))
 
 
+var legacy_spitter := false
+
+
+func _build_acid_spitter() -> void:
+	# ASİT TÜKÜRÜCÜ: parlak zehir yeşili kabuk-cüppeli böcek rahip; obsidyen antenli baş, köz turuncusu çeneler, iri
+	# gözler ve sırttaki şişkin asit kesesi m_eye (asit hazırlanırken uyarı rengine bürünür). Kara kollar ArmL/ArmR,
+	# pençeleri m_claw.
+	var figure := preload("res://assets/models3d/acid_spitter.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	# Revizyon 2: asit keseleri (ve gözler) yarı saydam, içten ışık verir; uyarı rengi (emission) aynı.
+	m_eye.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m_eye.albedo_color = Color(0, 0, 0, 0.4)
+
+
 func _build_spitter() -> void:
 	# ASİT TÜKÜRÜCÜ: kabuklu, şişkin asit keseli rahip-böcek
 	var ch := _chitin()
@@ -1990,6 +2671,20 @@ func _build_spitter() -> void:
 		_part(vis, _sph(0.04), Vector3(s * 0.07, 1.88, -0.32), m_eye)
 	arm_l = _arm(-1.0, Vector3(-0.3, 1.6, 0), 0.55)
 	arm_r = _arm(1.0, Vector3(0.3, 1.6, 0), 0.55)
+
+
+var legacy_mimic := false
+
+
+func _build_dead_mimic() -> void:
+	# ÖLÜ TAKLİTÇİ: uzun sekiz bacaklı, dikenli kubbe kabuklu kara akrep; plaka aralarında köz turuncusu ışıyan damarlar,
+	# sırttan öne kıvrılan ince kuyrukta kancalı köz iğne. Gözler m_eye (ölü taklidinde söner, canlanmadan önce
+	# parlar). İnce kıskaçlar ArmL/ArmR, ağızları m_claw.
+	var figure := preload("res://assets/models3d/dead_mimic.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_mimic() -> void:
@@ -2004,6 +2699,20 @@ func _build_mimic() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_grabber := false
+
+
+func _build_claw_titan() -> void:
+	# KISKAÇLI TİTAN: iki ayaklı zırhlı obsidyen titan, ışıyan asit yeşili damarlar, zehir yeşili omuz ve diz plakaları;
+	# boynuzlu akrep başı, sırttan başın üstüne kıvrılan kuyruğun ucunda zehir kesesi ve gözler m_eye. Dev kıskaç kollar
+	# ArmL/ArmR, ağızları m_claw (yakalamanın kızılı).
+	var figure := preload("res://assets/models3d/claw_titan.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_grabber() -> void:
@@ -2050,10 +2759,38 @@ func _centaur(sc: float) -> void:
 	arm_r = _arm(1.0, Vector3(0.27, 1.6, -0.38) * sc, 0.5 * sc)
 
 
+var legacy_lancer := false
+
+
+func _build_star_lancer() -> void:
+	# YAY MIZRAKÇISI: mavi plaka zırhlı, lacivert deri koşumlu savaşçı; tunç omuzluk, kemer ve miğfer, mor tüy sorguç,
+	# göz yarığı m_eye. ArmR uzun tunç mızrak (uç m_claw), ArmL yuvarlak tunç kalkan (çivi m_claw). Kentaur denemesi
+	# okunmadı, REVIZYON'a kaldı.
+	var figure := preload("res://assets/models3d/star_lancer.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_lancer() -> void:
 	# KENTAUR MIZRAKÇISI: vurur ve geri çekilir
 	_centaur(1.0)
 	_part(arm_r, _cone(0.03, 0.0, 1.6, 5), Vector3(0, -0.5, -0.6), _m(Color(1.0, 0.82, 0.45), 0.3)).rotation.x = -1.2
+
+
+var legacy_archer := false
+
+
+func _build_star_archer() -> void:
+	# YAY OKÇUSU: mor tüy kukuleta ve pelerin, lacivert deri giysi, tunç kuşaklı mavi göğüs plakası, tunç omuz plakaları;
+	# kukuletanın gölgesinde iki altın göz m_eye. ArmL dikey büyük tunç yay (uç bıçakları m_claw), ArmR çekili kirişte
+	# altın uçlu ok (uç m_claw).
+	var figure := preload("res://assets/models3d/star_archer.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_archer() -> void:
@@ -2064,6 +2801,20 @@ func _build_archer() -> void:
 	bow.outer_radius = 0.47
 	var b := _part(arm_l, bow, Vector3(0, -0.5, -0.1), _m(Color(1.0, 0.82, 0.45), 0.3), Vector3(1.0, 1.0, 0.25))
 	b.rotation.y = PI * 0.5
+
+
+var legacy_hawk := false
+
+
+func _build_hunter_hawk() -> void:
+	# AVCI ŞAHİN: mor tüylü yırtıcı, lacivert göğüs, tunç gaga ve kaş siperi, tunç bacaklar; iki altın göz m_eye. Kanatlar
+	# ArmL/ArmR tek tek tüylerden; birincil tüy uçları ve pençeler m_claw.
+	var figure := preload("res://assets/models3d/hunter_hawk.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
 
 
 func _build_hawk() -> void:
@@ -2081,6 +2832,20 @@ func _build_hawk() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_siege := false
+
+
+func _build_siege_giant() -> void:
+	# KUŞATMA DEVİ: mavi tenli iri dev, lacivert deri etek; düzgün kenarlı tunç omuzluk, kemer, miğfer ve dizlik plakaları,
+	# altın gözler m_eye. Sırtında omzun üstünden öne uzanan tunç balista; oluktaki dev okun ucu m_claw. Kalın kollar
+	# ArmL/ArmR, dikenli tunç yumruklar (dikenler m_claw). Kentaur yerine tek gövdeli dev (D34 REVIZYON dersi).
+	var figure := preload("res://assets/models3d/siege_giant.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_siege() -> void:
@@ -2114,6 +2879,22 @@ func _dreamfin() -> StandardMaterial3D:
 	return m
 
 
+var legacy_koi := false
+
+
+func _build_dream_koi() -> void:
+	# RÜYA BALIĞI: havada süzülen iri, yan basık koi; sedef pullu gövde (lila-aqua geçişli pullar, inci karın), kör iri baş,
+	# açık ağızda m_claw dişler (ısırık ve hücum), iri sedef gözler m_eye, iki bıyık; sırtta lila tül yelken yüzgeç, yan ve
+	# alt tül yüzgeçler, iki loblu büyük tül kuyruk (silüet). Balık yüzeyi: pul ve sedef.
+	var figure := preload("res://assets/models3d/dream_koi.glb").instantiate()
+	vis.add_child(figure)
+	_dress_obsidian(figure)
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	vis.add_child(arm_l)
+	vis.add_child(arm_r)
+
+
 func _build_koi() -> void:
 	# RÜYA BALIĞI: havada yüzen inci rengi balık; ok gibi atılır
 	var pe := _pearl()
@@ -2129,6 +2910,20 @@ func _build_koi() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_siren := false
+
+
+func _build_sea_siren() -> void:
+	# DENİZ KIZI: kıvrık sedef pullu kuyruğu üstünde dikilen deniz kızı; inci beyazı ten, sırta dökülen uzun lila saç
+	# tutamları, başta inci ve sarmal deniz kabuklu taç, gözler m_eye. Kollar şarkı söyler gibi açık (çekim büyüsü),
+	# tırnaklar m_claw. Yanlarda iki lila tül hilal kuyruk yüzgeci. Balık yüzeyi: pul ve sedef.
+	var figure := preload("res://assets/models3d/sea_siren.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_siren() -> void:
@@ -2151,6 +2946,22 @@ func _build_siren() -> void:
 	arm_r = _arm(1.0, Vector3(0.28, 1.65, 0), 0.55)
 
 
+var legacy_seahorse := false
+
+
+func _build_foam_seahorse() -> void:
+	# DENİZ ATI: dik duran iri deniz atı; yan basık S gövde, öne bükük at başı ve boru burun, öne şişkin karın, arkada
+	# sarmal kuyruk (silüet). Sedef kemik halkalar (lila-aqua), aqua-inci karın plakaları, sırtta ve başta lila diken taç,
+	# sırtta lila tül yelpaze yüzgeç, iri sedef gözler m_eye; burun ucunda m_claw diken yelpaze (gaga darbesi ve köpük).
+	var figure := preload("res://assets/models3d/foam_seahorse.glb").instantiate()
+	vis.add_child(figure)
+	_dress_obsidian(figure)
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	vis.add_child(arm_l)
+	vis.add_child(arm_r)
+
+
 func _build_seahorse() -> void:
 	# DENİZ ATI: kıvrık kuyruklu, köpük baloncukları üfler
 	var pe := _pearl()
@@ -2167,6 +2978,20 @@ func _build_seahorse() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_leviathan := false
+
+
+func _build_leviathan_pup() -> void:
+	# LEVİATAN YAVRUSU: iki kısa kalın bacak üstünde dikilen iri deniz canavarı; sedef pullu lila-aqua post, inci karın
+	# plakaları, yılan başı, gözler m_eye, başın yanlarında lila tül kulak yüzgeçleri, başın tepesinden sırta inen uzun lila
+	# diken sırası (silüet). Kaslı pullu kollarda omuzdan bileğe lila tül perde; yumruklarda m_claw pençeler (ezme darbesi).
+	var figure := preload("res://assets/models3d/leviathan_pup.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_leviathan() -> void:
@@ -2207,6 +3032,21 @@ func _spark() -> StandardMaterial3D:
 	return m
 
 
+var legacy_sprite := false
+
+
+func _build_storm_sprite() -> void:
+	# FIRTINA PERİSİ: cam gövdeli, iri yuvarlak cam başlı, mor-camgöbeği su kuyruğuyla süzülen peri; başında yelpaze gibi
+	# fışkıran zikzak şimşek saç (kendi içinden ışır), sırtta iki çift ince cam yusufçuk kanadı; gözler m_eye. İnce cam
+	# kollar ArmL/ArmR, elde m_claw kıvılcım pençeleri. Kova yüzeyi: cam, su, elektrik.
+	var figure := preload("res://assets/models3d/storm_sprite.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("glass", 1.0)   # cam gövde, baş ve kanatlar Kova camı gibi okunur
+
+
 func _build_sprite() -> void:
 	# FIRTINA PERİSİ: havada süzülen, kıvılcım saçlı ince bir varlık; ışınlanır
 	var st := _storm()
@@ -2224,6 +3064,21 @@ func _build_sprite() -> void:
 	hd.scale = Vector3.ONE
 
 
+var legacy_tesla := false
+
+
+func _build_storm_sage() -> void:
+	# ŞİMŞEK BİLGESİ: kukuletalı, gümüş sakallı, mor cüppeli bilge; kolları başının üstündeki gümüş halkalı cam küreye
+	# kalkık, kürenin içinde ışıyan zikzak şimşekler (silüet). Gözler m_eye, avuçlarda m_claw kıvılcımları.
+	# Kova yüzeyi: küre gerçek cam gibi okunur (ember_obsidian 'glass': pürüzsüz, güçlü yansıma, kenarda fresnel ışığı).
+	var figure := preload("res://assets/models3d/storm_sage.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("glass", 1.0)
+
+
 func _build_tesla() -> void:
 	# ŞİMŞEK BİLGESİ: cübbeli, başının üstünde dönen bir fırtına küresi taşır
 	var st := _storm()
@@ -2237,6 +3092,22 @@ func _build_tesla() -> void:
 		rg.rotation = Vector3(float(i) * 1.0, float(i) * 0.7, 0)
 	arm_l = _arm(-1.0, Vector3(-0.3, 1.6, 0), 0.6)
 	arm_r = _arm(1.0, Vector3(0.3, 1.6, 0), 0.6)
+
+
+var legacy_urnbearer := false
+
+
+func _build_urn_bearer() -> void:
+	# TESTİ TAŞIYICI: kaslı su ruhu; gövde akan su ve cam (ember_obsidian 'glass': yansıma ve fresnel), gümüş peştamal,
+	# geriye akan su saçlar, gözler m_eye. ArmR sağ omzunun üstünde gümüş bantlı, iki kulplu cam amforayı taşır (silüet;
+	# içinde ışıyan su seviyesi, ağızdan öne dökülen su, ağız m_claw); ArmL su pençesi (m_claw).
+	var figure := preload("res://assets/models3d/urn_bearer.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("metal_map", 1.0)   # Revizyon 3: piksel başına metal (polish mavi kanalı)
+	_obsidian.set_shader_parameter("glass", 1.0)
 
 
 func _build_urnbearer() -> void:
@@ -2254,6 +3125,21 @@ func _build_urnbearer() -> void:
 	_part(vis, _sph(0.13), Vector3(0.35, 2.15, 0.1), _spark())
 	arm_l = _arm(-1.0, Vector3(-0.3, 1.35, 0), 0.55)
 	arm_r = _arm(1.0, Vector3(0.3, 1.35, 0), 0.55)
+
+
+var legacy_conductor := false
+
+
+func _build_conductor_golem() -> void:
+	# İLETKEN GOLEM: parlak gümüş-mavi çelik dev; omuzlarda iki büyük cam bobin bloğu ve göğüste bakır halkalı cam
+	# çekirdek, içlerinde ışıyan zikzak şimşek (ember_obsidian 'glass'). Küçük başta cam vizör, gözler m_eye. İri kollar,
+	# bakır sargılı bilekler, yumruk elektrot dikenleri m_claw.
+	var figure := preload("res://assets/models3d/conductor_golem.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_obsidian.set_shader_parameter("glass", 1.0)
 
 
 func _build_conductor() -> void:
@@ -2294,6 +3180,21 @@ func _ice() -> StandardMaterial3D:
 	return m
 
 
+var legacy_goat := false
+
+
+func _build_frost_goat() -> void:
+	# DAĞ KEÇİSİ: açık arduvaz uzun tüylü keçi, sırtında kar örtüsü, beyaz sakal ve yele; geriye kıvrılan saydam buz
+	# boynuzlar (uçları m_claw: toslama uzvu), buz mavisi gözler m_eye, koyu toynaklar. Oğlak yüzeyi: buz ve kar.
+	var figure := preload("res://assets/models3d/frost_goat.glb").instantiate()
+	vis.add_child(figure)
+	_dress_obsidian(figure)
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	vis.add_child(arm_l)
+	vis.add_child(arm_r)
+
+
 func _build_goat() -> void:
 	# DAĞ KEÇİSİ: kıvrık boynuzlu, toslayan arduvaz keçi
 	var sl := _slate()
@@ -2317,6 +3218,19 @@ func _build_goat() -> void:
 	vis.add_child(arm_r)
 
 
+var legacy_icehermit := false
+
+
+func _build_ice_hermit() -> void:
+	# BUZ ERMİŞİ: keçi başlı ihtiyar şaman; buz boynuzlar, uzun beyaz sakal, kar serpili arduvaz tüy cüppe, koyu kuşak.
+	# Gözler m_eye. ArmL yere dayanan boğumlu asa tutar; tepesinde büyük buz kristali, çevresinde m_claw buz kıymıkları.
+	var figure := preload("res://assets/models3d/ice_hermit.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_hermit_ice() -> void:
 	# BUZ ERMİŞİ: buz kristalli asası olan yaşlı keçi-adam
 	var sl := _slate()
@@ -2335,6 +3249,21 @@ func _build_hermit_ice() -> void:
 	_part(arm_r, _cone(0.14, 0.0, 0.4, 5), Vector3(0, -1.3, -0.1), _ice())
 
 
+var legacy_roller := false
+
+
+func _build_snow_roller() -> void:
+	# ÇIĞ YUVARLAĞI: pullu arduvaz gövdeli, kısa bacaklı iri buz kertenkelesi; sırtında iki sıra saydam buz kristal plaka
+	# (silüet özelliği), sırtta kar tozu, gözler m_eye, burnunda m_claw uçlu kısa buz boynuz (hücum).
+	var figure := preload("res://assets/models3d/snow_roller.glb").instantiate()
+	vis.add_child(figure)
+	_dress_obsidian(figure)
+	arm_l = Node3D.new()
+	arm_r = Node3D.new()
+	vis.add_child(arm_l)
+	vis.add_child(arm_r)
+
+
 func _build_roller() -> void:
 	# ÇIĞ YUVARLAĞI: kar ve buzdan topak; yuvarlanarak ezer
 	var snow := _m(Color(0.55, 0.66, 0.78), 0.8)
@@ -2349,6 +3278,27 @@ func _build_roller() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_elder := false
+
+
+func _build_patient_giant() -> void:
+	# SABIRLI DEV: keçi başlı arduvaz taş dev; buz koç boynuzları, uzun beyaz sakal, omuzlarda kar ve buz kristal kümeleri,
+	# koyu post etek; gözler m_eye. Kalın taş kollar, buz bilezik, taş yumrukta m_claw buz dikenleri. Zamanla kuşandığı buz
+	# zırh plakaları eski modeldeki gibi gövdenin çevresinde döner ve katman sayısı kadar görünür.
+	var figure := preload("res://assets/models3d/patient_giant.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+	_ice_plates = Node3D.new()
+	vis.add_child(_ice_plates)
+	for i in 5:
+		var a2 := TAU * float(i) / 5.0
+		var pl := _part(_ice_plates, BoxMesh.new(), Vector3(cos(a2) * 1.25, 1.5, sin(a2) * 1.05), _ice(), Vector3(0.45, 0.7, 0.07))
+		pl.rotation.y = -a2 + PI * 0.5
+		pl.visible = false
 
 
 func _build_elder() -> void:
@@ -2374,6 +3324,19 @@ func _build_elder() -> void:
 		pl.visible = false
 
 
+var legacy_shellguard := false
+
+
+func _build_pearlshell_soldier() -> void:
+	# İNCİKABUK ASKERİ: cilalı turkuaz kabuklu dik yengeç-asker; gümüş kabuk kenarı, deniz köpüğü benekleri, sırtında
+	# ışıyan ay incisi. Kabuğuna çekilince inci ve gözler uyarı rengine bürünür; kıskaçlar saldırıda uyarı rengine geçer.
+	var figure := preload("res://assets/models3d/pearlshell_soldier.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_shellguard() -> void:
 	# KABUK ASKERİ: dik duran mercan zırhlı yengeç-asker; vurulunca kabuğuna çekilir
 	var shell := _shell_mat()
@@ -2390,6 +3353,19 @@ func _build_shellguard() -> void:
 	for a in [arm_l, arm_r]:
 		_part(a, _sph(0.17), Vector3(0, -0.6, -0.05), shell, Vector3(1.0, 0.7, 1.5))
 		_part(a, _sph(0.12), Vector3(0.08, -0.68, -0.2), shell, Vector3(0.6, 0.5, 1.2))
+
+
+var legacy_tideoracle := false
+
+
+func _build_wavecrown_oracle() -> void:
+	# DALGATAÇ KÂHİNİ: turkuaz cüppeli, gümüş deniz kabuğu taçlı gelgit kâhini; göğsünde ışıyan ay incisi, deniz
+	# köpüğü etek şeridi. Dalga çağırırken iki eli başının üstüne kalkar (m_claw), inci ve gözler parlar (m_eye).
+	var figure := preload("res://assets/models3d/wavecrown_oracle.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_tideoracle() -> void:
@@ -2416,6 +3392,19 @@ func _build_tideoracle() -> void:
 	_part(vis, _sph(0.1), Vector3(0, 1.6, -0.48), m_eye)
 
 
+var legacy_jelly := false
+
+
+func _build_moonbell_jelly() -> void:
+	# AY DENİZANASI: turkuaz çan, gümüş ışınsal çizgiler ve kenar halkası, köpük beyazı fırfır; çanın altında asılı ışıyan
+	# ay incisi (m_eye: nabız atarken parlar, uyarı rengine bürünür). ArmL/ArmR: dokunaçlar ve ağız kolları, uçları m_claw.
+	var figure := preload("res://assets/models3d/moonbell_jelly.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
+
+
 func _build_jelly() -> void:
 	# AY DENİZANASI: yarı saydam, içi parlayan çan; sarkan dokunaçlar
 	var bell := StandardMaterial3D.new()
@@ -2435,6 +3424,19 @@ func _build_jelly() -> void:
 	arm_r = Node3D.new()
 	vis.add_child(arm_l)
 	vis.add_child(arm_r)
+
+
+var legacy_hermit := false
+
+
+func _build_conch_hermit() -> void:
+	# SARMALKABUK YENGECİ: sırtında sedefli dev kabuk, kabuğun üstünde koyu mavi sarmal; kabuk ağzında ışıyan ay incisi
+	# ve gözbebekleri (m_eye). Omuzdan öne uzanan iki iri ezici kıskaç m_claw (saldırıda uyarı rengi).
+	var figure := preload("res://assets/models3d/conch_hermit.glb").instantiate()
+	vis.add_child(figure)
+	arm_l = figure.find_child("ArmL",true,false)
+	arm_r = figure.find_child("ArmR",true,false)
+	_dress_obsidian(figure)
 
 
 func _build_hermit() -> void:
@@ -2661,7 +3663,7 @@ func _physics_process(delta: float) -> void:
 			# ÖLÜ TAKLİTÇİ: 2 sn yerde yatar; ölmezse canlanıp hemen saldırır
 			if _st >= 2.0:
 				hp = minf(hp + max_hp * 0.35, max_hp)
-				Sfx.play("enemyattack", -4.0, 0.0, 0, 0.8)
+				Sfx.play_at(global_position, "enemyattack", -4.0, 0.0, 0, 0.8)
 				_set_state("chase")
 				_global_cd = 0.0
 		"shell":
@@ -2954,17 +3956,17 @@ func _set_state(s: String) -> void:
 		if String(atk["name"]) == "burrow" or String(atk["name"]) == "mirror":
 			tele.visible = false
 		if String(atk["name"]) == "mirror":
-			Sfx.play("parry", -2.0, 0.0, 0, 2.0)   # T-42: kristal açılış
-			Sfx.play("switch", -6.0, 0.0, 0, 1.6)
+			Sfx.play_at(global_position, "parry", -2.0, 0.0, 0, 2.0)   # T-42: kristal açılış
+			Sfx.play_at(global_position, "switch", -6.0, 0.0, 0, 1.6)
 		if kind == "brute":
-			Sfx.play("bruteroar", -6.0, 0.08, 0)
+			Sfx.play_at(global_position, "bruteroar", -6.0, 0.08, 0)
 		else:
-			Sfx.play("enemyattack", -10.0 if bool(atk["parry"]) else -6.0, 0.1, 60, _voice_pitch())
+			Sfx.play_at(global_position, "enemyattack", -10.0 if bool(atk["parry"]) else -6.0, 0.1, 60, _voice_pitch())
 	elif s == "act":
 		_done = false
 		_leap_from = global_position
 		tele.visible = String(atk["name"]) == "pounce"
-		Sfx.play("dash", -10.0, 0.1, 0, 0.8)
+		Sfx.play_at(global_position, "dash", -10.0, 0.1, 0, 0.8)
 		_charge_traveled = 0.0
 		_charge_hit = false
 		if String(atk["name"]) == "bolt":
@@ -2986,7 +3988,7 @@ func _set_state(s: String) -> void:
 				b8.col = Color(0.85, 0.6, 1.0)
 				get_parent().add_child(b8)
 				b8.global_position = Vector3(global_position.x, 0, global_position.z)
-			Sfx.play("parry", -8.0, 0.05, 0, 1.6)
+			Sfx.play_at(global_position, "parry", -8.0, 0.05, 0, 1.6)
 			_done = true
 		elif String(atk["name"]) == "blink":
 			# şimşekle kahramanın arkasına ışınlan
@@ -2999,7 +4001,7 @@ func _set_state(s: String) -> void:
 				_face = -hf
 				_aim_dir = -hf
 				Fx.flash_light(global_position + Vector3(0, 1, 0), Color(0.7, 0.9, 1.0), 6.0, 6.0, 0.3)
-				Sfx.play("dash", -6.0, 0.1, 0, 1.8)
+				Sfx.play_at(global_position, "dash", -6.0, 0.1, 0, 1.8)
 				_global_cd = 0.0
 				_cd["claw"] = 0.0
 			_done = true
@@ -3017,7 +4019,7 @@ func _set_state(s: String) -> void:
 			sh.eff = "slow"
 			get_parent().add_child(sh)
 			sh.global_position = global_position + Vector3(0, 1.6, 0) + _aim_dir * 0.7
-			Sfx.play("parry", -10.0, 0.05, 0, 2.6)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 2.6)
 			_done = true
 		elif String(atk["name"]) == "urn":
 			var H6 = load("res://scripts/hazards.gd")
@@ -3032,7 +4034,7 @@ func _set_state(s: String) -> void:
 				b6.pool_life = 4.0
 				get_parent().add_child(b6)
 				b6.global_position = H6.clamp_arena(hero.global_position, 11.5)
-			Sfx.play("swing", -8.0, 0.05, 0, 0.8)
+			Sfx.play_at(global_position, "swing", -8.0, 0.05, 0, 0.8)
 			_done = true
 		elif String(atk["name"]) == "pulse":
 			var H7 = load("res://scripts/hazards.gd")
@@ -3050,7 +4052,7 @@ func _set_state(s: String) -> void:
 			sp.eff = "slow"
 			get_parent().add_child(sp)
 			sp.global_position = Vector3(global_position.x, 0, global_position.z)
-			Sfx.play("boom", -10.0, 0.05, 0, 1.6)
+			Sfx.play_at(global_position, "boom", -10.0, 0.05, 0, 1.6)
 			_done = true
 		elif String(atk["name"]) == "icespikes":
 			var H3 = load("res://scripts/hazards.gd")
@@ -3064,7 +4066,7 @@ func _set_state(s: String) -> void:
 				b3.eff = "freeze"
 				get_parent().add_child(b3)
 				b3.global_position = H3.clamp_arena(global_position + _aim_dir * (1.8 + float(i) * 2.3), 12.0)
-			Sfx.play("parry", -10.0, 0.05, 0, 2.4)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 2.4)
 			_done = true
 		elif String(atk["name"]) == "volley":
 			var H = load("res://scripts/hazards.gd")
@@ -3079,7 +4081,7 @@ func _set_state(s: String) -> void:
 					get_parent().add_child(b)
 					var off := Vector3.ZERO if i == 0 else Vector3(randf_range(-2.2, 2.2), 0, randf_range(-2.2, 2.2))
 					b.global_position = H.clamp_arena(hero.global_position + off, 12.0)
-			Sfx.play("bowshot", -6.0, 0.1, 0, 0.9)
+			Sfx.play_at(global_position, "bowshot", -6.0, 0.1, 0, 0.9)
 			_done = true
 		elif String(atk["name"]) == "ballista":
 			var H2 = load("res://scripts/hazards.gd")
@@ -3094,7 +4096,7 @@ func _set_state(s: String) -> void:
 			ln.eff = "knock"
 			get_parent().add_child(ln)
 			ln.global_position = Vector3(global_position.x, 0, global_position.z) + _aim_dir * 0.8
-			Sfx.play("bowshot", -2.0, 0.0, 0, 0.6)
+			Sfx.play_at(global_position, "bowshot", -2.0, 0.0, 0, 0.6)
 			_done = true
 		elif String(atk["name"]) == "acid":
 			var H = load("res://scripts/hazards.gd")
@@ -3109,7 +4111,7 @@ func _set_state(s: String) -> void:
 				b.pool_life = 4.0
 				get_parent().add_child(b)
 				b.global_position = H.clamp_arena(hero.global_position, 12.0)
-			Sfx.play("parry", -12.0, 0.05, 0, 0.9)
+			Sfx.play_at(global_position, "parry", -12.0, 0.05, 0, 0.9)
 			_done = true
 		elif String(atk["name"]) == "verdict":
 			# hüküm: önce bulunduğun yere, sonra gideceğin yere
@@ -3125,7 +4127,7 @@ func _set_state(s: String) -> void:
 					get_parent().add_child(b)
 					var p: Vector3 = hero.global_position + (hero.velocity * 0.6 if i == 1 else Vector3.ZERO)
 					b.global_position = H.clamp_arena(p, 12.0)
-			Sfx.play("parry", -10.0, 0.05, 0, 1.4)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 1.4)
 			_done = true
 		elif String(atk["name"]) == "seals":
 			# üç mühür: kahramana doğru sırayla
@@ -3141,7 +4143,7 @@ func _set_state(s: String) -> void:
 				get_parent().add_child(b)
 				var p := global_position.lerp(tgt, (float(i) + 1.0) / 3.0) + _aim_dir * float(i) * 0.6
 				b.global_position = H.clamp_arena(p, 12.0)
-			Sfx.play("parry", -10.0, 0.05, 0, 1.6)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 1.6)
 			_done = true
 		elif String(atk["name"]) == "sunbeam":
 			var sb := SunBeam.new()
@@ -3167,7 +4169,7 @@ func _set_state(s: String) -> void:
 				bb.vel = _aim_dir.rotated(Vector3.UP, (float(i) - 2.0) * 0.45) * 4.0
 				get_parent().add_child(bb)
 				bb.global_position = global_position + Vector3(0, 1.3, 0) + _aim_dir * 0.8
-			Sfx.play("parry", -10.0, 0.05, 0, 2.2)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 0, 2.2)
 			_done = true
 		elif String(atk["name"]) == "windblade":
 			var wb := WindBlade.new()
@@ -3178,10 +4180,10 @@ func _set_state(s: String) -> void:
 			wb.out_dist = float(atk["reach"])
 			get_parent().add_child(wb)
 			wb.global_position = global_position + Vector3(0, 1.3, 0) + _aim_dir * 0.6
-			Sfx.play("swing", -6.0, 0.08, 0, 1.4)
+			Sfx.play_at(global_position, "swing", -6.0, 0.08, 0, 1.4)
 			_done = true
 		elif String(atk["name"]) == "mirror":
-			Sfx.play("parry", -8.0, 0.05, 0, 2.0)
+			Sfx.play_at(global_position, "parry", -8.0, 0.05, 0, 2.0)
 			_done = true
 		elif String(atk["name"]) == "fissure":
 			_spawn_fissure()
@@ -3190,7 +4192,7 @@ func _set_state(s: String) -> void:
 			_burrow_locked = false
 			tele.visible = false
 		elif String(atk["name"]) == "ramcharge":
-			Sfx.play("bruteroar", -10.0, 0.1, 0, 1.3)
+			Sfx.play_at(global_position, "bruteroar", -10.0, 0.1, 0, 1.3)
 	elif s == "recover":
 		tele.visible = false
 		_cd[atk["name"]] = float(atk["cd"])
@@ -3273,7 +4275,7 @@ func _burrow(delta: float) -> Vector3:
 		get_parent().add_child(ring)
 		ring.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.3, 0))
 		Fx.shake(0.3)
-		Sfx.play("crush", -6.0, 0.1, 0, 0.9)
+		Sfx.play_at(global_position, "crush", -6.0, 0.1, 0, 0.9)
 		if hero != null and is_instance_valid(hero) and not hero.dead:
 			var v: Vector3 = hero.global_position - global_position
 			v.y = 0.0
@@ -3300,7 +4302,7 @@ func _spawn_fissure() -> void:
 	fs.bounds = _bounds + 0.5
 	get_parent().add_child(fs)
 	Fx.shake(0.35)
-	Sfx.play("crush", -4.0, 0.1, 0, 0.7)
+	Sfx.play_at(global_position, "crush", -4.0, 0.1, 0, 0.7)
 
 
 ## ÜLKER RAHİBESİ: yakındaki bir dostuna koruma kalkanı verir
@@ -3325,7 +4327,7 @@ func _tick_ward_caster(delta: float) -> void:
 	_ward_cd = 6.5
 	best.give_ward(minf(60.0, float(best.max_hp) * 0.5))
 	Fx.flash_light(global_position + Vector3(0, 2.2, 0), Color(0.6, 1.0, 0.8), 4.0, 4.0, 0.3)
-	Sfx.play("parry", -12.0, 0.05, 0, 1.9)
+	Sfx.play_at(global_position, "parry", -12.0, 0.05, 0, 1.9)
 
 
 func give_ward(amount: float) -> void:
@@ -3368,7 +4370,7 @@ func _ram_charge(delta: float) -> Vector3:
 		_done = true
 		_move = Vector3.ZERO
 		if not _charge_hit and _chain_left <= 0:
-			Sfx.play("crush", -8.0, 0.1, 0, 0.8)
+			Sfx.play_at(global_position, "crush", -8.0, 0.1, 0, 0.8)
 			Fx.shake(0.2)
 			stun(1.1)
 		return Vector3.ZERO
@@ -3435,7 +4437,7 @@ func _resolve() -> void:
 		ring.global_transform = Transform3D(Basis.IDENTITY, center + Vector3(0, 0.3, 0))
 		Fx.shake(0.35 if nm == "quake" else 0.25)
 		Fx.flash_light(center + Vector3(0, 1, 0), col, 4.0, reach * 2.0, 0.25)
-		Sfx.play("boom", -14.0, 0.1, 0, 1.4 if nm == "quake" else 2.0)
+		Sfx.play_at(global_position, "boom", -14.0, 0.1, 0, 1.4 if nm == "quake" else 2.0)
 	if hero == null or not is_instance_valid(hero) or hero.dead:
 		return
 	var to: Vector3 = hero.global_position - center
@@ -3453,7 +4455,7 @@ func _resolve() -> void:
 		if zone == "leo" and kind == "brute":
 			_hide_crack = 6.0
 			HitFx.impact(get_parent(), global_position + Vector3(0, 1.8, 0), -dir, Color(1.0, 0.85, 0.5), true)
-			Sfx.play("crush", -2.0, 0.0, 0, 1.3)
+			Sfx.play_at(global_position, "crush", -2.0, 0.0, 0, 1.3)
 	elif res == "hit" and String(atk["name"]) == "roar" and hero.has_method("apply_slow"):
 		hero.apply_slow(0.45, 1.8)
 	if res == "hit" and nm == "butt":
@@ -3565,7 +4567,7 @@ func _shell_snap() -> void:
 	var ring := SlashFx.make(0.0, TAU, 0.3, 2.4, DANGER_COL, 0.3)
 	get_parent().add_child(ring)
 	ring.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.5, 0))
-	Sfx.play("crush", -5.0, 0.05, 0, 1.2)
+	Sfx.play_at(global_position, "crush", -5.0, 0.05, 0, 1.2)
 	Fx.shake(0.25)
 	if hero != null and is_instance_valid(hero) and not hero.dead:
 		var v: Vector3 = hero.global_position - global_position
@@ -3590,7 +4592,7 @@ func _herald_blink() -> void:
 	ring.global_transform = Transform3D(Basis.IDENTITY, global_position + Vector3(0, 0.5, 0))
 	global_position = Vector3(best.x, 0.0, best.z)
 	Fx.flash_light(global_position + Vector3(0, 1.5, 0), Color(0.7, 0.9, 1.0), 4.0, 4.0, 0.25)
-	Sfx.play("dash", -8.0, 0.05, 0, 1.8)
+	Sfx.play_at(global_position, "dash", -8.0, 0.05, 0, 1.8)
 
 
 ## Her tipin kendi ses rengi
@@ -3698,6 +4700,10 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 	if puppet:
 		Net.send_hit(self, dmg, dir, kb, heavy, crit)
 		_flash = 1.0
+		if ImpactFx.on() and not dead:
+			# iki oyunculu kopyada da: yönlü tepki ve malzeme parçacığı burada görünür
+			_react(dir, heavy or crit)
+			HitFx.impact(get_parent(), global_position + Vector3(0, 1.3 * size_k, 0) - dir * 0.3, dir, Color(1.0, 0.85, 0.5), heavy or crit)
 		return
 	last_dealt = 0.0
 	if dead or state == "spawn":
@@ -3724,7 +4730,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		var side := Vector3(-dir.z, 0, dir.x) * (1.0 if randf() < 0.5 else -1.0)
 		_knock = side * 9.0
 		HitFx.number(get_parent(), global_position + Vector3(0, 2.0, 0), 0.0, false)
-		Sfx.play("dash", -10.0, 0.05, 0, 1.8)
+		Sfx.play_at(global_position, "dash", -10.0, 0.05, 0, 1.8)
 		return
 	# HAKEM: hasar eşiyle bölünür
 	if zone == "libra" and kind == "shade" and not _sharing and partner != null and is_instance_valid(partner) and not partner.dead:
@@ -3762,7 +4768,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 	if zone == "cancer" and kind == "shade":
 		if state == "shell":
 			HitFx.impact(get_parent(), global_position + Vector3(0, 0.9, 0) - dir * 0.6, -dir, Color(1.0, 0.7, 0.6), false)
-			Sfx.play("parry", -10.0, 0.05, 40, 1.7)
+			Sfx.play_at(global_position, "parry", -10.0, 0.05, 40, 1.7)
 			return
 		_shell_win = 1.3
 		_shell_hits += 1
@@ -3771,7 +4777,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 			_chain_left = 0
 			state = "shell"
 			_st = 0.0
-			Sfx.play("crush", -8.0, 0.05, 0, 1.6)
+			Sfx.play_at(global_position, "crush", -8.0, 0.05, 0, 1.6)
 	# KEŞİŞ YENGECİ: sırtı yumuşak, arkadan gelen vuruş iki kat
 	if zone == "cancer" and kind == "brute" and _face.dot(dir) > 0.35:
 		dmg *= 2.0
@@ -3799,10 +4805,10 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 			wt.tween_property(_ward_node, "scale", Vector3.ONE * size_k * 1.2, 0.12)
 		if ward <= 0.0:
 			_ward_node.visible = false
-			Sfx.play("parry", -8.0, 0.05, 0, 0.8)
+			Sfx.play_at(global_position, "parry", -8.0, 0.05, 0, 0.8)
 			Fx.flash_light(global_position + Vector3(0, 1.2, 0), Color(0.5, 1.0, 0.7), 4.0, 4.0, 0.25)
 		else:
-			Sfx.play("parry", -14.0, 0.1, 50, 1.6)
+			Sfx.play_at(global_position, "parry", -14.0, 0.1, 50, 1.6)
 		if final <= 0.0:
 			HitFx.impact(get_parent(), global_position + Vector3(0, 1.2 * size_k, 0) - dir * 0.8, dir, Color(0.6, 1.0, 0.8), false)
 			return
@@ -3814,7 +4820,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		_flash = 0.35
 		HitFx.impact(get_parent(), global_position + Vector3(0, 1.5 * size_k, 0) - dir * 0.9, dir, Color(1.0, 0.8, 0.45), false)
 		HitFx.number(get_parent(), global_position + Vector3(0, 2.2 * size_k, 0), final, false)
-		Sfx.play("parry", -9.0, 0.1, 60, 1.5)
+		Sfx.play_at(global_position, "parry", -9.0, 0.1, 60, 1.5)
 		if shield_node != null:
 			shield_node.position.z = -0.15
 			var sht := shield_node.create_tween()
@@ -3834,10 +4840,12 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		tele.visible = false
 		state = "feign"
 		_st = 0.0
-		Sfx.play("enemydie", -10.0, 0.0, 0, 1.3)
+		Sfx.play_at(global_position, "enemydie", -10.0, 0.0, 0, 1.3)
 	# vuruş hissi: geriye esneme, ezilip toparlanma, vuruş noktasında patlama, hasar sayısı
 	_flinch = 1.0 if heavy or crit else 0.6
-	if vis != null:
+	if ImpactFx.on():
+		_react(dir, heavy or crit)
+	elif vis != null:
 		var base := Vector3.ONE * size_k
 		vis.scale = Vector3(base.x * 1.18, base.y * 0.84, base.z * 1.18)
 		var pt := vis.create_tween()
@@ -3852,11 +4860,14 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		ncol = Color(0.65, 0.65, 0.7)
 	HitFx.number(get_parent(), global_position + Vector3(0, 2.2 * size_k, 0), final, crit or stunned_by_parry, ncol)
 	if hp > 0.0:
-		Sfx.play("enemyhurt", -7.0, 0.1, 110, _voice_pitch())
+		Sfx.play_at(global_position, "enemyhurt", -7.0, 0.1, 110, _voice_pitch())
 	if kind != "brute" or heavy:
 		_knock = dir * kb * (0.4 if kind == "brute" else 1.0)
 	var p := global_position + Vector3(0, 1.3 * size_k, 0)
-	_stardust(p, dir, 10 if heavy else 6)
+	if ImpactFx.on():
+		_stardust(p, dir, 4 if heavy else 2)   # malzeme parçacığı öne çıkar; yıldız tozu ve altın kırık küçük imza
+	else:
+		_stardust(p, dir, 10 if heavy else 6)
 	_shards(p, dir, 5 if heavy else 3)
 	if hp <= 0.0:
 		_die(dir)
@@ -3874,6 +4885,25 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		stun(0.45)
 	elif (state == "chase" or state == "recover") and kind != "brute":
 		stun(0.15)
+
+
+## Yöne duyarlı vuruş tepkisi (yalnız görüntü): iri düşman yerinde ezilir ve az esner; hafif düşman darbe yönünde savrulur.
+func _react(dir: Vector3, strong: bool) -> void:
+	_flinch = 1.0 if strong else 0.6
+	_flinch_dir = Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.ZERO
+	var heavy_body := kind == "brute" or size_k >= 1.3
+	_flinch_k = 0.3 if heavy_body else 0.7
+	if vis == null:
+		return
+	var base := Vector3.ONE * size_k
+	var sq := (0.8 if strong else 0.86) if heavy_body else (0.9 if strong else 0.94)
+	var wide := 1.0 + (1.0 - sq) * 1.15
+	vis.scale = Vector3(base.x * wide, base.y * sq, base.z * wide)
+	if _react_tw != null and _react_tw.is_valid():
+		_react_tw.kill()
+	var pt := vis.create_tween()
+	_react_tw = pt
+	pt.tween_property(vis, "scale", base, 0.2 if heavy_body else 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _stardust(p: Vector3, dir: Vector3, n: int) -> void:
@@ -3905,7 +4935,7 @@ func reflect_value(d: float) -> float:
 
 
 func mirror_flash(at: Vector3) -> void:
-	Sfx.play("parry", -3.0, 0.03, 0, 2.2)
+	Sfx.play_at(global_position, "parry", -3.0, 0.03, 0, 2.2)
 	Fx.flash_light(at, MIRROR_COL, 1.5, 3.0, 0.15)
 	HitFx.impact(get_parent(), at, Vector3.UP, MIRROR_COL, true)
 	if _mirror_mat != null:
@@ -3915,7 +4945,7 @@ func mirror_flash(at: Vector3) -> void:
 ## T-50: yoldaş vuruşu aynaya çarptı: yansımaz, küçük ayna kıvılcımıyla söner
 func mirror_fizzle(at: Vector3) -> void:
 	HitFx.impact(get_parent(), at, Vector3.UP, MIRROR_COL, false)
-	Sfx.play("parry", -12.0, 0.05, 40, 2.4)
+	Sfx.play_at(global_position, "parry", -12.0, 0.05, 40, 2.4)
 
 
 ## Yakın dövüş / alan vuruşu: anında yansır (hasar zaten element dahil gelir)
@@ -3994,8 +5024,8 @@ func spawn_reflect(at: Vector3, speed: float, dmg_raw: float, length: float, ran
 ## Ağır vuruş aynayı kırar: altın cam kırıkları, kırılma sesi
 func _shatter_mirror(dir: Vector3) -> void:
 	var mp := _mirror_point()
-	Sfx.play("crush", -2.0, 0.05, 0, 1.4)
-	Sfx.play("parry", -6.0, 0.05, 0, 1.2)
+	Sfx.play_at(global_position, "crush", -2.0, 0.05, 0, 1.4)
+	Sfx.play_at(global_position, "parry", -6.0, 0.05, 0, 1.2)
 	Fx.flash_light(mp, Color(1.0, 0.88, 0.5), 8.0, 6.0, 0.35)
 	_shards(mp, dir, 26)
 	_mirror_a = 0.0
@@ -4019,8 +5049,8 @@ func _die(dir: Vector3) -> void:
 	_stardust(p, Vector3.UP, 26)
 	_shards(p, dir, 10)
 	Fx.flash_light(p, Color(1.0, 0.85, 0.55), 5.0, 6.0, 0.35)
-	Fx.shake(0.25 if kind != "brute" else 0.6)
-	Sfx.play("enemydie", -5.0, 0.08, 0, _voice_pitch())
+	Fx.shake_dir(0.25 if kind != "brute" else 0.6, dir)
+	Sfx.play_at(global_position, "enemydie", -5.0, 0.08, 0, _voice_pitch())
 	if zone == "gemini" and kind == "shade" and partner != null and is_instance_valid(partner) and not partner.dead:
 		partner.lost_twin()
 	if zone == "taurus" and kind == "shade" and not pebble:
@@ -4035,9 +5065,14 @@ func _die(dir: Vector3) -> void:
 		eb.radius = 1.5 * (1.2 if elite else 1.0)
 		get_parent().add_child(eb)
 		eb.global_position = Vector3(global_position.x, 0.0, global_position.z)
-	Sfx.play("coin", -10.0, 0.1, 0, 0.9)
+	Sfx.play_at(global_position, "coin", -10.0, 0.1, 0, 0.9)
 	Fx.hitstop(0.045)
 	killed.emit(self)
+	if ImpactFx.on():
+		# Adım 16: dört ölüm türü (parçalanma, dağılma, savrulma, çöküş); son vuruşun yönü okunur. Ölü beden kimsenin önünü kesmez.
+		collision_layer = 0
+		ImpactFx.death(self, dir)
+		return
 	# yıldız tozuna dönüşüp göğe yükselir: beden dönerek küçülür, yerinden ışık sütunu çıkar
 	Juice.ascend(get_parent(), global_position + Vector3(0, 0.8 * size_k, 0), Color(1.0, 0.85, 0.55) if not elite else Color(1.0, 0.6, 0.9), size_k)
 	var tw := create_tween().set_parallel(true)
@@ -4060,7 +5095,7 @@ func _animate(delta: float) -> void:
 	var twist := 0.0         # gövde burulması
 	var py := 0.0            # zıplama / çömelme
 	var shake := 0.0         # titreme (hazırlanırken)
-	var glow := 3.0
+	var glow := 1.6
 	var claw_glow := 0.3
 	var tint := Color(0, 0, 0, 0)   # hazırlık rengi (altın: parry, kızıl: kaç)
 	var nm := String(atk.get("name", ""))
@@ -4069,7 +5104,7 @@ func _animate(delta: float) -> void:
 			var k := clampf(_st / maxf(_wl(), 0.01), 0.0, 1.0)
 			var e := k * k * (3.0 - 2.0 * k)
 			tint = PARRY_COL if bool(atk["parry"]) else DANGER_COL
-			glow = 3.0 + 12.0 * k
+			glow = 1.6 + 13.4 * k
 			claw_glow = 0.5 + 6.0 * k
 			match nm:
 				"claw":
@@ -4257,9 +5292,146 @@ func _animate(delta: float) -> void:
 			glow = 2.0 + 10.0 * clampf(_st / 1.2, 0.0, 1.0)
 			tint = DANGER_COL
 			shake = 0.04 * clampf(_st / 1.2, 0.0, 1.0)
+	# Adım 16b: imza saldırı pozu (aile + özel düşman). Hazırlık uyarı süresine, vuruş hasar anına oturur;
+	# pozu doğrudan uygular (yumuşatma gecikmesi vuruş karesini kaydırmasın). Eski görünüş: GameData.legacy_cues.
+	var _snap := false
+	if not GameData.legacy_cues and state in ["windup", "act", "recover"] and not atk.is_empty():
+		var PZ: Dictionary = EnemyPose.pose(zone, kind, pebble, nm, state, _st, _wl(), float(atk["act"]), float(atk["recover"]))
+		if not PZ.is_empty():
+			lean = PZ["lean"]
+			arm_lx = PZ["lx"]
+			arm_rx = PZ["rx"]
+			arm_lz = PZ["lz"]
+			arm_rz = PZ["rz"]
+			twist = PZ["twist"]
+			py = PZ["py"]
+			shake = maxf(shake * 0.0, float(PZ.get("shake", 0.0)))
+			_snap = state != "windup" or _st > 0.08
 	_flinch = maxf(_flinch - delta * 5.0, 0.0)
-	var sp := minf(18.0 * delta, 1.0)
-	vis.rotation.x = lerpf(vis.rotation.x, lean - _flinch * 0.45, sp)
+	var sp := 1.0 if _snap and _flinch < 0.05 else minf(18.0 * delta, 1.0)
+	# Aynayüz: gövde yaslanırken ayaklar yere girmesin; çökme yok, eğilme kadar figür hafifçe yükselir. Süreler aynı.
+	if zone == "gemini" and kind == "shade" and not legacy_wraith and absf(_sink) < 0.001:
+		py = maxf(py, 0.08) + 0.4 * absf(lean)
+	# İncikabuk Askeri: kabuğuna çekilirken bacaklar yere gömülmesin; çömelme hafif kalır, inci ve gözler uyarı rengiyle parlar. Süreler aynı.
+	if zone == "cancer" and kind == "shade" and not legacy_shellguard and state == "shell":
+		py = maxf(py, -0.08) + 0.4 * absf(lean)
+	elif zone == "cancer" and kind == "shade" and not legacy_shellguard and absf(_sink) < 0.001:
+		py = maxf(py, 0.06) + 0.6 * absf(lean)   # yaslanınca bacaklar yere girmesin
+	# Karşı Ağırlık Golemi: yere vururken çömelince bacaklar ve yumruklar yere girmesin.
+	# Kor Cini ve Mars Şampiyonu (oyun içi tur): eğilince ayaklar zemine girmesin; yalnız görsel yükseltme.
+	if zone == "aries" and kind == "shade" and not legacy_imp and absf(_sink) < 0.001:
+		py = maxf(py, 0.1) + (0.5 if state == "act" else 0.9) * absf(lean) + 0.3 * _flinch
+	if zone == "aries" and kind == "brute" and not legacy_champion and absf(_sink) < 0.001:
+		py = maxf(py, 0.11) + (0.4 if state == "act" else 1.2) * absf(lean)
+	# Kor Koçu ve Aynakalkan Muhafız (revizyon 3 zemin denetimi): baş eğilince toynaklar, yürürken ayaklar zemine girmesin.
+	if zone == "aries" and kind == "leaper" and not legacy_ram and absf(_sink) < 0.001:
+		py = maxf(py, 0.03) + 1.0 * absf(lean)
+	if zone == "gemini" and kind == "brute" and not legacy_mguard and absf(_sink) < 0.001:
+		py = maxf(py, 0.1) + 0.4 * absf(lean)
+	# Gültaç Golemi (revizyon 3): eğilince ayaklar zemine girmesin.
+	if zone == "taurus" and kind == "brute" and not legacy_golem and absf(_sink) < 0.001:
+		py = maxf(py, 0.1) + 1.2 * absf(lean)
+	# Hasır Dev (revizyon 3 zemin denetimi): ayaklar zemine girmesin.
+	if zone == "virgo" and kind == "brute" and not legacy_wicker and absf(_sink) < 0.001:
+		py = maxf(py, 0.08) + 0.4 * absf(lean)
+	if zone == "libra" and kind == "brute" and not legacy_counterweight and absf(_sink) < 0.001:
+		py = maxf(py, 0.02) + 0.8 * absf(lean)
+	# Tüy Dansçısı: atılmadan önce çömelince etek yere girmesin; figür eğilme kadar yükselir.
+	if zone == "libra" and kind == "leaper" and not legacy_dancer and absf(_sink) < 0.001:
+		py = maxf(py, 0.08) + 1.1 * absf(lean)
+	# Hakem: savururken öne eğilince cüppe eteği yere girmesin; figür eğilme kadar yükselir.
+	if zone == "libra" and kind == "shade" and not legacy_arbiter and absf(_sink) < 0.001:
+		py = maxf(py, 0.07) + 0.8 * absf(lean)
+	# Tohum Ekici: atılmadan önce çömelip öne eğilince ayaklar ve kanat uçları yere girmesin; çömelme hafif kalır.
+	if zone == "virgo" and kind == "leaper" and not legacy_sower:
+		py = maxf(py, -0.05) + 0.9 * absf(lean)
+	# Orakçı: biçerken öne eğilince cüppe eteği yere girmesin; figür eğilme kadar yükselir.
+	if zone == "virgo" and kind == "shade" and not legacy_reaper and absf(_sink) < 0.001:
+		py = maxf(py, 0.09) + 0.8 * absf(lean)
+	# Kıskaçlı Titan: ezerken öne eğilince ayak tırnakları yere girmesin; figür eğilme kadar yükselir.
+	if zone == "scorpio" and kind == "brute" and not legacy_grabber and absf(_sink) < 0.001:
+		py = maxf(py, 0.13) + 1.3 * absf(lean)
+	# Leviatan Yavrusu: dalga darbesinde öne eğilince ayaklar yere girmesin.
+	if zone == "pisces" and kind == "brute" and not legacy_leviathan and absf(_sink) < 0.001:
+		py = maxf(py, 0.1) + 1.4 * absf(lean)
+	# Deniz Atı: sıçrayış duruşunda ve eğilince sarmal kuyruk yere girmesin.
+	if zone == "pisces" and kind == "leaper" and not legacy_seahorse and absf(_sink) < 0.001:
+		py = maxf(py, 0.12) + 1.2 * absf(lean)
+	# Rüya Balığı: hücumda öne eğilince alt yüzgeçler ve kuyruk yere girmesin.
+	if zone == "pisces" and kind not in ["caster", "leaper", "brute"] and not legacy_koi and absf(_sink) < 0.001:
+		py = maxf(py, 0.04) + 2.0 * absf(lean)
+	# İletken Golem: ağır yürüyüş ve darbede öne eğilince ayaklar yere girmesin.
+	if zone == "aquarius" and kind == "brute" and not legacy_conductor and absf(_sink) < 0.001:
+		py = maxf(py, 0.16) + 1.4 * absf(lean)
+	# Testi Taşıyıcı: sıçrama ve testi atışında öne eğilince ayaklar yere girmesin.
+	if zone == "aquarius" and kind == "leaper" and not legacy_urnbearer and absf(_sink) < 0.001:
+		py = maxf(py, 0.12) + 1.2 * absf(lean)
+	# Sabırlı Dev: sarsıntı ve ezmede öne eğilince ayak burnu yere girmesin; figür eğilme kadar yükselir.
+	if zone == "capricorn" and kind == "brute" and not legacy_elder and absf(_sink) < 0.001:
+		py = maxf(py, 0.04) + 1.2 * absf(lean)
+	# Çığ Yuvarlağı: hücumda öne eğilen uzun gövdenin burnu ve kuyruğu yere girmesin; figür eğilme kadar yükselir.
+	if zone == "capricorn" and kind == "leaper" and not legacy_roller and absf(_sink) < 0.001:
+		py = maxf(py, 0.09) + 1.4 * absf(lean)
+	# Dağ Keçisi: pençe ve toslamada öne eğilince ön toynaklar yere girmesin; figür eğilme kadar yükselir.
+	if zone == "capricorn" and kind == "shade" and not legacy_goat and absf(_sink) < 0.001:
+		py = maxf(py, 0.04) + 1.0 * absf(lean)
+	# Kuşatma Devi: balista nişanında öne eğilince ayak burnu yere girmesin; figür eğilme kadar yükselir.
+	if zone == "sagittarius" and kind == "brute" and not legacy_siege and absf(_sink) < 0.001:
+		py = maxf(py, 0.09) + 1.2 * absf(lean)
+	# Yay Mızrakçısı: dalarken öne eğilince çizme burnu yere girmesin; figür eğilme kadar yükselir.
+	if zone == "sagittarius" and kind == "shade" and not legacy_lancer and absf(_sink) < 0.001:
+		py = maxf(py, 0.12) + 1.1 * absf(lean)
+	# Ölü Taklitçi: uzun bacaklı akrepte yaslanma bacakları yere gömer; eğilme üçte bire iner, figür yükselir.
+	if zone == "scorpio" and kind == "leaper" and not legacy_mimic and state != "feign":
+		lean *= 0.35
+		if absf(_sink) < 0.001:
+			py = maxf(py, 0.11) + 1.6 * absf(lean) + 0.4 * _flinch
+	# Zehirli İğne: uzun gövdeli akrepte yaslanma kabuğu ve bacakları yere gömer; eğilme üçte bire iner, figür yükselir.
+	if zone == "scorpio" and kind == "shade" and not legacy_stinger:
+		lean *= 0.35
+		if absf(_sink) < 0.001:
+			py = maxf(py, 0.07) + 1.6 * absf(lean) + 0.4 * _flinch
+	# Nemea Aslanı: uzun gövdeli dört ayaklıda yaslanma ön ayakları yere gömer; eğilme üçte bire iner, figür eğilme kadar yükselir.
+	if zone == "leo" and kind == "brute" and not legacy_nemean:
+		lean *= 0.35
+		if absf(_sink) < 0.001:
+			py = maxf(py, 0.0) + 1.6 * absf(lean) + 0.4 * _flinch   # sarsılınca da ön ayaklar yere girmesin
+	# Kumserap Avcısı: atılmadan önce çömelince ayaklar yere girmesin.
+	if zone == "leo" and kind == "leaper" and not legacy_stalker and absf(_sink) < 0.001:
+		py = maxf(py, 0.14) + 0.8 * absf(lean)
+	# Güneşyele Yavrusu: pençe atarken öne eğilince ön ayaklar yere girmesin.
+	if zone == "leo" and kind == "shade" and not legacy_cub and absf(_sink) < 0.001:
+		py = maxf(py, 0.08) + 0.7 * absf(lean)
+	# Sarmalkabuk Yengeci: geniş ve derin gövde (1,5 ölçek); eğilince ön ya da arka bacaklar yere girmesin.
+	if zone == "cancer" and kind == "brute" and not legacy_hermit and absf(_sink) < 0.001:
+		py = maxf(py, 0.16) + 1.9 * absf(lean)
+	# Aynakalkan Muhafız: yere vururken öne yaslanınca geniş gövdenin ayakları yere girmesin; çökme yok, figür eğilme kadar yükselir. Süreler aynı.
+	if zone == "gemini" and kind == "brute" and not legacy_mguard and absf(_sink) < 0.001:
+		py = maxf(py, 0.0) + 0.7 * absf(lean)
+	# İkizbaş Kartal (revizyon 1): ayrık boyunlu yeni duruşta yerde kovalarken pençeler zemine girmesin.
+	if zone == "gemini" and kind == "leaper" and not legacy_stormbird and absf(_sink) < 0.001:
+		py = maxf(py, 0.38) + 0.6 * absf(lean)
+	# Tohum Ekici (revizyon 1): büyüyen kanatlarla eğilince çizmeler zemine girmesin.
+	if zone == "virgo" and kind == "leaper" and not legacy_sower and absf(_sink) < 0.001:
+		py = maxf(py, 0.12) + 0.8 * absf(lean)
+	# Gülburun Köstebek (revizyon 1): büyüyen burun gülü ve gövde yerde kovalarken ve pençe vururken zemine girmesin; kazma (sink) aynı.
+	if zone == "taurus" and kind == "leaper" and not pebble and not legacy_burrower and absf(_sink) < 0.001:
+		py = maxf(py, 0.16) + 0.9 * absf(lean)
+	# Gül Dikeni (revizyon 6 zemin denetimi): yürürken ve pençe savururken kök ayaklar zemine girmesin; yalnız görsel yükseltme.
+	if zone == "taurus" and kind == "shade" and not pebble and not legacy_thorn and absf(_sink) < 0.001:
+		py = maxf(py, 0.14) + 1.2 * absf(lean)
+	# Gülçakıl (revizyon 1): yatay, basık gövde eğilince ön pençeler yere girmesin.
+	if zone == "taurus" and pebble and not legacy_pebble and absf(_sink) < 0.001:
+		py = maxf(py, 0.12) + 0.9 * absf(lean)
+	if zone == "taurus" and kind == "leaper" and not legacy_burrower and state == "recover" and absf(_sink) < 0.8:
+		lean = maxf(lean, 0.0)
+	if _flinch_dir != Vector3.ZERO and not GameData.legacy_hitfx:
+		# darbe yönü modelin ekseninde: önden gelen geriye, yandan gelen yana esnetir
+		var ld: Vector3 = body_root.global_basis.inverse() * _flinch_dir
+		vis.rotation.x = lerpf(vis.rotation.x, lean - _flinch * _flinch_k * (ld.z if absf(ld.z) > 0.2 else 0.2 * signf(ld.z + 0.001)), sp)
+		vis.rotation.z = lerpf(vis.rotation.z, -_flinch * _flinch_k * ld.x, sp)
+	else:
+		vis.rotation.x = lerpf(vis.rotation.x, lean - _flinch * 0.45, sp)
 	_twist = lerpf(_twist, twist, sp) if nm != "burrow" or state != "windup" else twist
 	vis.rotation.y = _twist
 	if state != "spawn":
@@ -4270,6 +5442,8 @@ func _animate(delta: float) -> void:
 	if state != "act" and _sink != 0.0:
 		_sink = 0.0
 	hp_bar.visible = absf(_sink) < 0.5
+	_place_bar(1.0 - exp(-4.0 * delta))
+	_flash_veils()
 	if _mirror_node != null:
 		var up := (state == "act" or state == "windup") and nm == "mirror"
 		# açılış 0,2 sn'de büyüyerek, kapanış 0,15 sn'de sönerek
@@ -4293,10 +5467,50 @@ func _animate(delta: float) -> void:
 		arm_rz -= sin(_t * (14.0 if state == "act" else 7.0)) * 0.5
 	if _halo != null:
 		_halo.rotation.y += delta * 1.4
-	arm_l.rotation.x = lerpf(arm_l.rotation.x, arm_lx, sp)
-	arm_r.rotation.x = lerpf(arm_r.rotation.x, arm_rx, sp)
-	arm_l.rotation.z = lerpf(arm_l.rotation.z, -0.25 + arm_lz, sp)
-	arm_r.rotation.z = lerpf(arm_r.rotation.z, 0.25 + arm_rz, sp)
+	# Gülburun Köstebek: geri çekilişte ön ayaklar geriye savrulmasın, uzun gövdenin önü aşağı eğilmesin
+	# (pençeler yere girmesin). Vuruşun aşağı savuruşu serbest. Süreler değişmez.
+	if zone == "taurus" and kind == "leaper" and not legacy_burrower and state == "recover" and absf(_sink) < 0.8:
+		arm_lx = maxf(arm_lx, 0.25)
+		arm_rx = maxf(arm_rx, 0.25)
+	var arm_k := 1.0
+	var arm_z0 := 0.25
+	if zone == "cancer" and kind == "leaper" and not legacy_jelly:
+		# Ay Denizanası: kollar çanın altındaki dokunaç demetleridir; kol savurma açıları hafif bir dalgalanmaya iner,
+		# yoksa dokunaçlar çanın üstüne savrulur.
+		arm_k = 0.25
+		arm_z0 = 0.06
+	if zone == "leo" and kind == "brute" and not legacy_nemean:
+		# Nemea Aslanı: kollar ön bacaklardır; yana açılma yok, savuruş yarım genlik.
+		arm_k = 0.5
+		arm_z0 = 0.0
+	if zone == "leo" and kind == "leaper" and not legacy_stalker:
+		# Kumserap Avcısı: kollar ön bacaklardır; yana açılma yok.
+		arm_k = 0.6
+		arm_z0 = 0.0
+	if zone == "leo" and kind == "shade" and not legacy_cub:
+		# Güneşyele Yavrusu: kollar ön bacaklardır; yana açılma yok, pençe savurma yarı açıyla.
+		arm_k = 1.0
+		arm_z0 = 0.0
+	if zone == "leo" and kind == "brute" and not legacy_nemean:
+		# Nemea Aslanı: bacak geriye dönünce öne bakan tırnaklar yere girer; geriye dönüş sınırlı.
+		arm_lx = maxf(arm_lx, -0.1)
+		arm_rx = maxf(arm_rx, -0.1)
+	if zone == "scorpio" and kind == "shade" and not legacy_stinger:
+		# Zehirli İğne: kıskaçlar aşağı savrulunca yere girmesin.
+		arm_lx = maxf(arm_lx, -0.05)
+		arm_rx = maxf(arm_rx, -0.05)
+	if zone == "cancer" and kind == "brute" and not legacy_hermit:
+		# Sarmalkabuk Yengeci: öne uzanan ağır kıskaçlar aşağı savrulunca yere girmesin.
+		arm_lx = maxf(arm_lx, -0.25)
+		arm_rx = maxf(arm_rx, -0.25)
+	if zone == "scorpio" and kind == "brute" and not legacy_grabber:
+		# Kıskaçlı Titan (Revizyon 4): uzun kıskaçlar aşağı savrulunca yere girmesin. Yalnız görsel.
+		arm_lx = maxf(arm_lx, -0.3)
+		arm_rx = maxf(arm_rx, -0.3)
+	arm_l.rotation.x = lerpf(arm_l.rotation.x, arm_lx * arm_k, sp)
+	arm_r.rotation.x = lerpf(arm_r.rotation.x, arm_rx * arm_k, sp)
+	arm_l.rotation.z = lerpf(arm_l.rotation.z, -arm_z0 + arm_lz * arm_k, sp)
+	arm_r.rotation.z = lerpf(arm_r.rotation.z, arm_z0 + arm_rz * arm_k, sp)
 	# hazırlık rengi: pençeler ve gözler saldırının rengine bürünür
 	if tint.a > 0.0:
 		m_claw.emission = _claw_base.lerp(tint, 0.85)
@@ -4305,9 +5519,15 @@ func _animate(delta: float) -> void:
 		m_claw.emission = _claw_base
 		m_eye.emission = _eye_base
 	m_eye.emission_energy_multiplier = glow
+	if zone == "virgo" and kind == "brute" and not legacy_wicker and tint.a <= 0.0:
+		# Hasır Dev yenilenirken göğüs çekirdeği (m_eye) eski modeldeki camgöbeği ışıkla güçlenir.
+		m_eye.emission = _eye_base.lerp(Color(0.3, 1.0, 0.85), _heal_glow * 0.8)
+		m_eye.emission_energy_multiplier = glow + 5.0 * _heal_glow
 	if _obsidian != null:
+		_obsidian.set_shader_parameter("heal", _heal_glow if zone == "virgo" and kind == "brute" and not legacy_wicker else 0.0)
 		_obsidian.set_shader_parameter("flash", _flash)
-		_obsidian.set_shader_parameter("burn", 1.0 if _burn_t > 0.0 else 0.0)
+		# Aynayüz: eşi ölünce öfkelenen ikiz, eski modeldeki kızıl gövde yerine gövde kızıllığıyla belli olur.
+		_obsidian.set_shader_parameter("burn", 1.0 if _burn_t > 0.0 or (_enraged and zone == "gemini" and kind == "shade") else 0.0)
 		_obsidian.set_shader_parameter("warning", 1.0 if state in ["windup", "act"] else 0.0)
 	m_claw.emission_energy_multiplier = claw_glow
 	var base_b := _base_body.lerp(Color(1.0, 0.4, 0.1), 0.6) if _burn_t > 0.0 else _base_body
@@ -4985,6 +6205,8 @@ var _net_pos := Vector3.ZERO
 
 
 func _puppet_tick(delta: float) -> void:
+	if dead and ImpactFx.on():
+		return
 	_t += delta
 	_st += delta
 	_flash = maxf(_flash - delta * 6.0, 0.0)
@@ -5003,6 +6225,8 @@ func net_apply(e: Array) -> void:
 	var nh := float(e[9])
 	if nh < hp - 0.5:
 		_flash = 1.0
+		if ImpactFx.on() and _flinch < 0.3:
+			_react(-_face, false)   # öteki oyuncunun vuruşu: yön bilinmez, önden say
 	hp = nh
 	max_hp = float(e[10])
 	pass

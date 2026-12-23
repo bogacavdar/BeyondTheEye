@@ -23,7 +23,7 @@ Bozulmuş burçların hüküm sürdüğü kozmik bir âlemde, oda oda ilerleyip 
 
 Burçlar bozuldu, gökyüzünün düzeni çöktü. Yolcu, gözle görülenin ötesindeki âleme geçip on iki burcu sırayla arındırır (Koç'tan Balık'a). Arınan her burç Gözlemevi'nin göğünde yeniden yanar; on ikisi yanınca "gökyüzü bütün" olur.
 - Bozulma = burcun **gölge yönüne** teslim olması.
-- **Açık soru:** Ana karakter kim?
+- **[CEO KARARI, 22 Aralık 2026]** Ana karakter: Yolcu, unutulan 13. burç Yılancı'dır. Ayrıntı (onaylı): `docs/HIKAYE.md`.
 
 ## 4. Oyun akışı [KOD]
 
@@ -883,7 +883,7 @@ Bütün denge ölçümleri bu profillerle, profil başına **3 tekrar**la yapıl
 
 ## 18. Açık sorular
 
-1. Ana karakter kim?
+1. ~~Ana karakter kim?~~ Yılancı (karar: 22 Aralık 2026)
 2. İkincil uzak atış olsun mu? (Kentaur Yayı kısmen karşılıyor.)
 3. Tam run (60 oda) tahminen 80–100 dk sürer; Hades'te bir run ~30–45 dk. Bölge başına oda sayısı ya da ara dönüş noktaları düşünülmeli mi?
 4. D6 (§15.6), Testçi'nin yeni ölçümlerinden sonra.

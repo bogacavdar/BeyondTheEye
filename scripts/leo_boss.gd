@@ -18,6 +18,12 @@ var _mauls_left := 0
 var _leap_from := Vector3.ZERO
 var _leap_to := Vector3.ZERO
 var m_mane: StandardMaterial3D
+## Güneş Kral modeli (art/pipeline/grup3/leo.py, grup 3): Hunyuan3D gövde ve gerçek aslan yüzü, güneş ışını yele (m_mane),
+## altın taç ve omuzluklar. Ön bacaklar ArmL / ArmR (pençe sırası), baş Head. 2. evreden yele tutulmaya döner:
+## yele çekirdeği (m_mane_core) kararır, ışınlar alevlenir. Eski ilkel model: legacy_leo = true.
+const LEO_MODEL := preload("res://assets/models3d/leo_boss.glb")
+var legacy_leo := false
+var m_mane_core: StandardMaterial3D
 
 
 func _init() -> void:
@@ -55,6 +61,15 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.85
+	if legacy_leo:
+		_build_legacy(claw)
+	else:
+		_build_model(claw)
+	_build_fx()
+
+
+## Eski ilkel parçalı aslan (legacy_leo = true)
+func _build_legacy(claw: Material) -> void:
 	# gövde
 	_part(vis, _sph(1.0), Vector3(0, 2.0, 0.4), m_body, Vector3(1.15, 1.0, 1.9))
 	_part(vis, _sph(0.8), Vector3(0, 2.2, -0.6), m_body, Vector3(1.25, 1.1, 1.1))
@@ -93,6 +108,51 @@ func _build() -> void:
 		var sp2 := _part(head, _cone(0.1, 0.0, 0.45 + (0.15 if i == 3 else 0.0)), Vector3(sin(a) * 0.5, 0.75, -0.2 + cos(a) * 0.1), m_horn)
 		sp2.rotation.z = -a * 0.4
 
+
+func _build_model(claw: StandardMaterial3D) -> void:
+	m_body.albedo_color = Color.WHITE
+	m_body.roughness = 0.75
+	m_body.rim_enabled = true
+	m_body.rim = 0.25
+	m_body.rim_tint = 0.5
+	m_mane_core = _m(Color.WHITE, 0.85)
+	m_mane_core.emission_enabled = true
+	m_mane_core.emission = Color(1, 1, 1)
+	m_mane_core.emission_energy_multiplier = 0.0
+	m_mane.albedo_color = Color(1.0, 0.62, 0.2)
+	m_mane.roughness = 0.5
+	# 4. grup: ışınlar arkadan ışık alınca kararmasın: iki yüz de aydınlanır, kenar ışığı altını okutur
+	# (2. evre tutulması emission ve albedo'yu ayrıca değiştirir; bu ayar ona dokunmaz)
+	m_mane.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m_mane.rim_enabled = true
+	m_mane.rim = 0.6
+	m_mane.rim_tint = 0.8
+	var gold_dk := _m(Color(0.62, 0.4, 0.12), 0.3, 0.9)
+	var gem := _m(Color(0.9, 0.15, 0.1), 0.2)
+	gem.emission_enabled = true
+	gem.emission = Color(1.0, 0.25, 0.1)
+	gem.emission_energy_multiplier = 1.5
+	var by_name := {"LionFur": m_body, "LionMane": m_mane_core, "Gold": m_horn, "GoldDark": gold_dk, "ManeRay": m_mane,
+		"Ember": m_eye, "Claw": claw, "Gem": gem, "Lid": _m(Color(0.12, 0.07, 0.05), 0.6)}
+	var fig: Node3D = LEO_MODEL.instantiate()
+	fig.name = "Figure"
+	fig.scale = Vector3.ONE / 0.85   # model metre ölçüsünde; vis 0.85
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "LionFur" and m_body.albedo_texture == null and sm is BaseMaterial3D:
+				m_body.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+				m_mane_core.albedo_texture = m_body.albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+
+
+func _build_fx() -> void:
 	mane = CPUParticles3D.new()
 	mane.amount = 30
 	mane.lifetime = 1.2
@@ -108,7 +168,7 @@ func _build() -> void:
 	mane.gravity = Vector3(0, 2.0, 0)
 	mane.initial_velocity_min = 0.3
 	mane.initial_velocity_max = 1.0
-	mane.position = Vector3(0, 0.2, 0.2)
+	mane.position = Vector3(0, 0.2, 0.2) if legacy_leo else Vector3(0, 0.35, -0.4)
 	head.add_child(mane)
 	var l := OmniLight3D.new()
 	l.light_color = Color(1.0, 0.75, 0.4)
@@ -477,10 +537,19 @@ func _animate(delta: float) -> void:
 	vis.rotation.x = lerpf(vis.rotation.x, lean, minf(10.0 * delta, 1.0))
 	arm_l.rotation.x = lerpf(arm_l.rotation.x, paw_l, minf(14.0 * delta, 1.0))
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, paw_r, minf(14.0 * delta, 1.0))
-	head.rotation.x = lerpf(head.rotation.x, head_up, minf(10.0 * delta, 1.0))
+	head.rotation.x = lerpf(head.rotation.x, head_up * (1.0 if legacy_leo else 0.6), minf(10.0 * delta, 1.0))
 	m_eye.emission_energy_multiplier = glow
 	m_body.emission = Color(0.5, 0.25, 0.05).lerp(Color(1.0, 0.95, 0.85), _flash)
 	m_body.emission_energy_multiplier = 0.25 + _flash * 3.0 + (0.4 if _burn_t > 0.0 else 0.0)
+	if not legacy_leo:
+		m_body.emission_energy_multiplier = 0.04 + _flash * 1.8 + (0.4 if _burn_t > 0.0 else 0.0)
+		m_mane_core.emission_energy_multiplier = _flash * 1.5
+		# 2. evreden tutulma: yele çekirdeği kararır, ışınlar kızıl alevle yanar (m_mane evreyle zaten güçlenir)
+		var ecl := phase >= 2
+		var k := minf(3.0 * delta, 1.0)
+		m_mane_core.albedo_color = m_mane_core.albedo_color.lerp(Color(0.16, 0.08, 0.06) if ecl else Color.WHITE, k)
+		m_mane.emission = m_mane.emission.lerp(Color(1.0, 0.32, 0.05) if ecl else Color(1.0, 0.5, 0.1), k)
+		m_mane.albedo_color = m_mane.albedo_color.lerp(Color(1.0, 0.4, 0.08) if ecl else Color(1.0, 0.62, 0.2), k)
 
 
 # ---------------------------------------------------------------- ZENİT: gölgeye saklan (evre 2+)

@@ -36,7 +36,14 @@ func _ready() -> void:
 	visible = false
 
 
+## Adım 17: ilerlemeye bağlı hikâye sözü bir kez öne geçer (bu açılışta); sonraki açılışta mühür sözüne dönülür
+var _story_line := ""
+
+
 func open() -> void:
+	_story_line = load("res://scripts/story.gd").take_npc("saturn")
+	if _story_line != "":
+		GameData.go_save()
 	_refresh()
 	visible = true
 
@@ -44,23 +51,25 @@ func open() -> void:
 func _refresh() -> void:
 	for c in _box.get_children():
 		c.queue_free()
-	var t := UI.label(tr("SATURN THE SMITH"), 36, ANVIL, 5)
+	var t := UI.label(tr("SATURN THE SMITH"), 56, ANVIL, 5)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(t)
 	var forged := 0
 	for k in GameData.aspect_lv:
 		forged += int(GameData.aspect_lv[k])
-	var line := UI.label("“" + tr(LINES[mini(forged, LINES.size() - 1)]) + "”", 18, UI.CREAM, 3)
+	var said: String = _story_line if _story_line != "" else tr(LINES[mini(forged, LINES.size() - 1)])
+	var line := UI.label("“" + said + "”", 30, UI.CREAM, 4)
+	line.add_theme_font_override("font", UI.story_font())
 	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_box.add_child(line)
-	var sub := UI.label(tr("Defeat a sign's boss to earn its ore. Wear one seal; it works with every weapon."), 15, ANVIL, 3)
+	var sub := UI.body_label(tr("Defeat a sign's boss to earn its ore. Wear one seal; it works with every weapon."), 22, ANVIL, 3)
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_box.add_child(sub)
 	for a in Aspects.LIST:
 		_box.add_child(_row(a))
-	var close := UI.button(tr("CLOSE"), 18)
+	var close := UI.body_button(tr("CLOSE"), 22)
 	close.pressed.connect(_close)
 	_box.add_child(close)
 
@@ -73,10 +82,10 @@ func _row(a: Dictionary) -> Control:
 	var col: Color = a["col"]
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var b := UI.button("", 16, col if lv > 0 else Color(0.45, 0.45, 0.5))
-	b.custom_minimum_size = Vector2(720, 62)
+	var b := UI.body_button("", 22, col if lv > 0 else UI.LOCKED)
+	b.custom_minimum_size = Vector2(800, 82)
 	b.disabled = lv <= 0
-	var lb := UI.label("", 16, UI.CREAM, 3)
+	var lb := UI.body_label("", 22, UI.CREAM, 3)
 	lb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lb.offset_left = 14
 	lb.offset_right = -14
@@ -88,7 +97,7 @@ func _row(a: Dictionary) -> Control:
 		lb.add_theme_color_override("font_color", col if eq else UI.CREAM)
 	else:
 		lb.text = "%s  %s   —   %s" % [String(a["glyph"]) + "\uFE0E", tr(String(a["name"])), Aspects.describe(id, 1)]
-		lb.add_theme_color_override("font_color", Color(0.6, 0.6, 0.65))
+		lb.add_theme_color_override("font_color", UI.LOCKED)
 	b.add_child(lb)
 	b.pressed.connect(func():
 		GameData.aspect_eq = "" if eq else id
@@ -96,8 +105,8 @@ func _row(a: Dictionary) -> Control:
 		_refresh())
 	row.add_child(b)
 	var cost := lv + 1
-	var fb := UI.button((tr("FORGE") + "  %d/%d " % [ore, cost] + tr(String(a["ore"]))) if lv < 3 else tr("MASTERED"), 14, col)
-	fb.custom_minimum_size = Vector2(230, 62)
+	var fb := UI.body_button((tr("FORGE") + "  %d/%d " % [ore, cost] + tr(String(a["ore"]))) if lv < 3 else tr("MASTERED"), 22, col)
+	fb.custom_minimum_size = Vector2(250, 82)
 	fb.disabled = lv >= 3 or ore < cost
 	fb.pressed.connect(func():
 		GameData.ores[id] = ore - cost

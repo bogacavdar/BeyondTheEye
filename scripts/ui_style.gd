@@ -98,6 +98,34 @@ static func divider(width := 300.0) -> Control:
 ## Sahnede yüzen altın yazı (Label3D) için ortak ayar
 ## Burç sembolleri için sistem yazı tipi (Cinzel'de bu semboller yok).
 ## Windows'ta Segoe UI Symbol, diğer sistemlerde benzeri kullanılır.
+## Hikâye sözleri için okunur gövde yazısı: motorun gömülü yazı tipi (Türkçe harfleri tam), biraz kalınlaştırılmış.
+## Süslü Cinzel yalnız başlıklarda kalır.
+static var _story: FontVariation = null
+static func story_font() -> Font:
+	if _story == null:
+		_story = FontVariation.new()
+		_story.base_font = ThemeDB.fallback_font
+		_story.variation_embolden = 0.55
+	return _story
+
+
+## Adım 20 eki: pencerelerdeki ikincil yazılar (liste satırları, kilitli satırlar, düğmeler) 1080p'de en az 22 px,
+## normal harfli gövde yazısıyla; soluk/kilitli satırlar için daha açık renk (karşıtlık).
+const BODY_MIN := 22
+const LOCKED := Color(0.74, 0.74, 0.82)
+static func body_label(text: String, size: int, color := GOLD, outline := 0) -> Label:
+	var l := label(text, maxi(size, BODY_MIN), color, outline)
+	l.add_theme_font_override("font", story_font())
+	return l
+
+
+static func body_button(text: String, size := 24, accent := GOLD) -> Button:
+	var b := button(text, maxi(size, BODY_MIN), accent)
+	b.add_theme_font_override("font", story_font())
+	b.add_theme_color_override("font_disabled_color", LOCKED)
+	return b
+
+
 static var _sym: SystemFont
 static func symbol_font() -> Font:
 	if _sym == null:

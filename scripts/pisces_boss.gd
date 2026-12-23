@@ -25,6 +25,15 @@ const ECHO_NAME := {"aries": "ECHO OF ARIES", "taurus": "ECHO OF TAURUS", "gemin
 	"leo": "ECHO OF LEO", "virgo": "ECHO OF VIRGO", "libra": "ECHO OF LIBRA", "scorpio": "ECHO OF SCORPIO",
 	"sagittarius": "ECHO OF SAGITTARIUS", "capricorn": "ECHO OF CAPRICORN", "aquarius": "ECHO OF AQUARIUS"}
 
+## Rüya balıkları modeli (art/pipeline/grup1/pisces.py): tek balık iki kez; mor ve turkuaz doku, 2. evrede yıldızlı boşluk.
+const FISH_MODEL := preload("res://assets/models3d/pisces_fish.glb")
+const TEX_A := preload("res://assets/models3d/pisces_fish_a.png")
+const TEX_B := preload("res://assets/models3d/pisces_fish_b.png")
+const TEX_AV := preload("res://assets/models3d/pisces_fish_av.png")
+const TEX_BV := preload("res://assets/models3d/pisces_fish_bv.png")
+## true: eski iki kapsül balık (legacy)
+var legacy_pisces := false
+var _void := false
 var m_fish_a: StandardMaterial3D
 var m_fish_b: StandardMaterial3D
 var m_cord: StandardMaterial3D
@@ -33,6 +42,8 @@ var _spin := 0.8
 var _whirl_t := 0.0
 var _whirl_tick := 0.0
 var _echo_bag: Array = []
+var _echo_n := 0
+signal echo_word(i: int, sign_name: String)
 
 
 func _init() -> void:
@@ -60,6 +71,37 @@ func _fish(par: Node3D, mat: StandardMaterial3D, fin: StandardMaterial3D, x: flo
 		pf.rotation.z = s * 0.5
 
 
+## Yarı saydam tül (her balığın kendi renginde)
+func _veil_mat(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(c.r, c.g, c.b, 0.28)   # 2. grup: daha saydam ve sönük; gövdeler karışmasın
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 0.12
+	return m
+
+
+## Modelli balık: gövde dokusu, tül, göz (m_eye) ve inciler; düğüm yerleşimi eski balıklarla aynı.
+func _fish_model(par: Node3D, skin: StandardMaterial3D, veil: StandardMaterial3D, x: float, face: float) -> void:
+	var f: Node3D = FISH_MODEL.instantiate()
+	f.position = Vector3(x, 0, 0)
+	f.rotation.y = face
+	par.add_child(f)
+	var pearl := _m(Color(0.95, 0.93, 1.0), 0.15)
+	pearl.emission_enabled = true
+	pearl.emission = Color(0.9, 0.9, 1.0)
+	pearl.emission_energy_multiplier = 0.5
+	var by_name := {"FishSkin": skin, "Fin": veil, "Ember": m_eye, "Pearl": pearl}
+	for mi in f.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+
+
 func _build() -> void:
 	m_fish_a = _m(Color(0.9, 0.78, 1.0), 0.25)
 	m_fish_a.emission_enabled = true
@@ -70,6 +112,17 @@ func _build() -> void:
 	m_fish_b.emission = AQUA
 	m_fish_b.emission_energy_multiplier = 0.4
 	m_body = m_fish_a
+	if not legacy_pisces:
+		for fm in [[m_fish_a, TEX_A, PEARL], [m_fish_b, TEX_B, AQUA]]:
+			var mm: StandardMaterial3D = fm[0]
+			mm.albedo_color = Color.WHITE
+			mm.albedo_texture = fm[1]
+			mm.roughness = 0.35
+			mm.emission = fm[2]
+			mm.emission_energy_multiplier = 0.12
+			mm.rim_enabled = true
+			mm.rim = 0.5
+			mm.rim_tint = 0.3
 	var fin := StandardMaterial3D.new()
 	fin.albedo_color = Color(0.75, 0.9, 1.0, 0.55)
 	fin.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -95,8 +148,12 @@ func _build() -> void:
 	vis.add_child(pivot)
 	head = pivot
 	# iki balık zıt yönlere yüzer, aralarında gümüş bağ
-	_fish(pivot, m_fish_a, fin, -2.0, PI * 0.5)
-	_fish(pivot, m_fish_b, fin, 2.0, -PI * 0.5)
+	if legacy_pisces:
+		_fish(pivot, m_fish_a, fin, -2.0, PI * 0.5)
+		_fish(pivot, m_fish_b, fin, 2.0, -PI * 0.5)
+	else:
+		_fish_model(pivot, m_fish_a, _veil_mat(PEARL), -2.0, PI * 0.5)
+		_fish_model(pivot, m_fish_b, _veil_mat(AQUA), 2.0, -PI * 0.5)
 	var cord := _part(pivot, _cone(0.05, 0.05, 4.0), Vector3.ZERO, m_cord)
 	cord.rotation.z = PI * 0.5
 	_part(pivot, _sph(0.3), Vector3.ZERO, m_cord)
@@ -310,7 +367,9 @@ func _echo() -> void:
 		_echo_bag = ECHOES.duplicate()
 		_echo_bag.shuffle()
 	var sg: String = String(_echo_bag.pop_back())
-	hint.emit(String(ECHO_NAME[sg]), "")
+	# Adım 17: yankılar artık birer söz taşır (oda üst şeritte biriktirir; on birincide ad çıkar). Büyük orta yazı yok.
+	echo_word.emit(_echo_n, String(ECHO_NAME[sg]))
+	_echo_n += 1
 	var ec := SkyEcho.new()
 	ec.hero = hero
 	ec.par = get_parent()
@@ -399,6 +458,18 @@ func _animate(delta: float) -> void:
 		"stun":
 			glow = 1.5
 	m_eye.emission_energy_multiplier = glow
-	m_fish_a.emission_energy_multiplier = 0.4 + _flash * 3.0
-	m_fish_b.emission_energy_multiplier = 0.4 + _flash * 3.0
+	if legacy_pisces:
+		m_fish_a.emission_energy_multiplier = 0.4 + _flash * 3.0
+		m_fish_b.emission_energy_multiplier = 0.4 + _flash * 3.0
+	else:
+		# 2. evreden pullar yıldızlı boşluğa döner (iki oyunculu kopyada evre set ile gelir: her karede bakılır)
+		if _void != (phase >= 2):
+			_void = phase >= 2
+			m_fish_a.albedo_texture = TEX_AV if _void else TEX_A
+			m_fish_b.albedo_texture = TEX_BV if _void else TEX_B
+			for mm in [m_fish_a, m_fish_b]:
+				mm.emission = (Color(0.5, 0.2, 0.85) if mm == m_fish_a else Color(0.1, 0.65, 0.7)) if _void else (PEARL if mm == m_fish_a else AQUA)   # mor ve turkuaz 2. evrede de
+		var base := 0.3 if _void else 0.12
+		m_fish_a.emission_energy_multiplier = base + _flash * 2.5
+		m_fish_b.emission_energy_multiplier = base + _flash * 2.5
 	m_cord.emission_energy_multiplier = 2.0 + glow * 0.15

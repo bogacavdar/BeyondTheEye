@@ -32,8 +32,15 @@ Oyun bu 25 başarımı kendi içinde tutuyor (Almanak → Başarımlar). Steam'd
 | `PARRY_100` | Altın Muhafız | 100 saldırıyı parry'le. | Golden Guard | Parry 100 attacks. |
 | `KILLS_1000` | Bin Kayan Yıldız | 1000 yaratık yen. | A Thousand Falling Stars | Defeat 1000 creatures. |
 | `DUO` | Kavuşum | Bir kavuşum ya da karşıtlık lütfu al. | Conjunction | Take a conjunction or opposition blessing. |
+| `EVO_FIRST` | Yeni Bir Silah | Bir silahı evrimleştir. | A New Weapon | Evolve a weapon. |
+| `EVO_PAIR` | Tek Silahın İki Yolu | Bir silahın iki evrimini de bul. | Two Paths of One Blade | Find both evolutions of one weapon. |
+| `EVO_ALL` | Göğün Demircisi | On iki silah evriminin hepsini bul. | Smith of the Sky | Find all twelve weapon evolutions. |
 | `RISING_WIN` | Yükselende Yazılı | Bir yükselen seçiliyken boss yen. | Written in the Ascendant | Defeat a boss with a rising sign chosen. |
 | `RETRO_5` | Retroya Karşı | Retro zorluğu 5 ya da üstündeyken boss yen. | Against the Retrograde | Defeat a boss with Retrograde heat 5 or more. |
 | `MOON_BOND` | Ay'ın Çocuğu | Ay Ana ile en yüksek bağa ulaş. | Child of the Moon | Reach the highest bond with Mother Moon. |
 | `SEAL_MASTER` | Örsün Ustası | Satürn'ün örsünde bir mührü ustalaştır. | Master of the Forge | Master a seal at Saturn's forge. |
 | `ALMANAC_FULL` | Almanak Bekçisi | Almanak'ın bütün sayfalarını doldur. | Keeper of the Almanac | Fill in every page of the Almanac. |
+| `ENDING_NAME` | On Üçüncü Işık | Gökte kalmayı seçtin. | The Thirteenth Light | Chose to stay in the sky. |
+| `ENDING_NAMELESS` | On İkiye Işık | Unutulmayı seçtin. | Light for the Twelve | Chose to be forgotten. |
+
+Adım 20: `ENDING_NAME` ve `ENDING_NAMELESS` gizli başarımdır; Steamworks'te "Hidden" işaretlenmeli. Simgeleri henüz yok.

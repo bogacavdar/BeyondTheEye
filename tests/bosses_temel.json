@@ -1,0 +1,2655 @@
+{
+    "aries":  {
+                  "attacks":  {
+                                  "charge":  {
+                                                 "1":  {
+                                                           "act":  0.48,
+                                                           "d":  6.0,
+                                                           "eye":  14.8,
+                                                           "hasar":  30.0,
+                                                           "recover":  1.0,
+                                                           "seri":  1,
+                                                           "tele":  true,
+                                                           "windup":  0.85
+                                                       },
+                                                 "2":  {
+                                                           "act":  1.2,
+                                                           "d":  6.0,
+                                                           "eye":  14.98,
+                                                           "hasar":  60.0,
+                                                           "recover":  1.0,
+                                                           "seri":  2,
+                                                           "tele":  true,
+                                                           "windup":  1.18
+                                                       },
+                                                 "3":  {
+                                                           "act":  1.68,
+                                                           "d":  6.0,
+                                                           "eye":  14.84,
+                                                           "hasar":  90.0,
+                                                           "recover":  1.0,
+                                                           "seri":  3,
+                                                           "tele":  true,
+                                                           "windup":  1.37
+                                                       }
+                                             },
+                                  "rain":  {
+                                               "3":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  14.96,
+                                                         "hasar":  20.0,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.53
+                                                     }
+                                           },
+                                  "ring":  {
+                                               "2":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  14.82,
+                                                         "hasar":  20.0,
+                                                         "recover":  0.62,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.7
+                                                     },
+                                               "3":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  14.84,
+                                                         "hasar":  20.0,
+                                                         "recover":  0.62,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.6
+                                                     }
+                                           },
+                                  "stomp":  {
+                                                "1":  {
+                                                          "act":  0.22,
+                                                          "d":  2.4,
+                                                          "eye":  14.82,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.75,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.95
+                                                      },
+                                                "2":  {
+                                                          "act":  0.22,
+                                                          "d":  2.4,
+                                                          "eye":  14.89,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.75,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.83
+                                                      },
+                                                "3":  {
+                                                          "act":  0.22,
+                                                          "d":  2.4,
+                                                          "eye":  14.95,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.75,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.72
+                                                      }
+                                            },
+                                  "swipe":  {
+                                                "1":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  14.74,
+                                                          "hasar":  24.0,
+                                                          "recover":  0.63,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.65
+                                                      },
+                                                "2":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  14.73,
+                                                          "hasar":  24.0,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.57
+                                                      },
+                                                "3":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  14.69,
+                                                          "hasar":  24.0,
+                                                          "recover":  0.47,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.48
+                                                      }
+                                            }
+                              },
+                  "dmg_mult":  1.0,
+                  "fails":  [
+
+                            ],
+                  "frames":  4994,
+                  "hit":  {
+                              "arka":  10.0,
+                              "on":  10.0
+                          },
+                  "links":  {
+                                "bas":  false,
+                                "govde_parlama":  0,
+                                "goz":  0,
+                                "kol_sag":  false,
+                                "kol_sol":  false
+                            },
+                  "low":  {
+                              "act:charge":  -0.25,
+                              "act:rain":  -0.1,
+                              "act:ring":  -0.1,
+                              "act:stomp":  -0.09,
+                              "act:swipe":  -0.09,
+                              "chase":  -0.06,
+                              "recover:charge":  -0.2,
+                              "recover:rain":  -0.08,
+                              "recover:ring":  -0.08,
+                              "recover:stomp":  -0.07,
+                              "recover:swipe":  -0.07,
+                              "roar":  0.01,
+                              "stun":  -0.11,
+                              "windup:charge":  -0.19,
+                              "windup:rain":  0.0,
+                              "windup:ring":  0.0,
+                              "windup:stomp":  0.0,
+                              "windup:swipe":  0.0
+                          },
+                  "low_min":  -0.25,
+                  "max_hp":  1400.0,
+                  "meshes":  38,
+                  "notes":  [
+                                "göz uyarısı ekranda görünmüyor",
+                                "vurulma parlaması ekranda görünmüyor"
+                            ],
+                  "parry:swipe":  true,
+                  "phase_hp":  [
+                                   0.599,
+                                   0.249
+                               ],
+                  "phase_th":  [
+                                   0.6,
+                                   0.25
+                               ],
+                  "phases":  [
+                                 "1",
+                                 "2",
+                                 "3"
+                             ],
+                  "radius":  1.1,
+                  "summons":  [
+                                  [
+                                      "shade",
+                                      "caster"
+                                  ],
+                                  [
+                                      "leaper",
+                                      "shade"
+                                  ]
+                              ],
+                  "top":  4.31,
+                  "wide":  2.5,
+                  "zone":  "aries",
+                  "errors":  [
+
+                             ]
+              },
+    "taurus":  {
+                   "attacks":  {
+                                   "beam":  {
+                                                "2":  {
+                                                          "act":  1.73,
+                                                          "d":  2.4,
+                                                          "eye":  22.48,
+                                                          "hasar":  36.0,
+                                                          "recover":  0.9,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.98
+                                                      },
+                                                "3":  {
+                                                          "act":  1.72,
+                                                          "d":  2.4,
+                                                          "eye":  22.14,
+                                                          "hasar":  36.0,
+                                                          "recover":  0.9,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.85
+                                                      }
+                                            },
+                                   "boulder":  {
+                                                   "1":  {
+                                                             "act":  0.3,
+                                                             "d":  6.0,
+                                                             "eye":  5.0,
+                                                             "hasar":  24.0,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.85
+                                                         },
+                                                   "2":  {
+                                                             "act":  0.3,
+                                                             "d":  6.0,
+                                                             "eye":  5.0,
+                                                             "hasar":  24.0,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.77
+                                                         },
+                                                   "3":  {
+                                                             "act":  0.3,
+                                                             "d":  6.0,
+                                                             "eye":  5.0,
+                                                             "hasar":  24.0,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.67
+                                                         }
+                                               },
+                                   "gore":  {
+                                                "1":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  5.0,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.65,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.7
+                                                      },
+                                                "2":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  5.01,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.58,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.63
+                                                      },
+                                                "3":  {
+                                                          "act":  0.2,
+                                                          "d":  2.4,
+                                                          "eye":  5.01,
+                                                          "hasar":  26.0,
+                                                          "recover":  0.52,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.55
+                                                      }
+                                            },
+                                   "quake":  {
+                                                 "1":  {
+                                                           "act":  0.32,
+                                                           "d":  2.4,
+                                                           "eye":  5.0,
+                                                           "hasar":  22.0,
+                                                           "recover":  0.8,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  1.0
+                                                       },
+                                                 "2":  {
+                                                           "act":  0.32,
+                                                           "d":  2.4,
+                                                           "eye":  5.0,
+                                                           "hasar":  22.0,
+                                                           "recover":  0.8,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.9
+                                                       },
+                                                 "3":  {
+                                                           "act":  0.32,
+                                                           "d":  2.4,
+                                                           "eye":  5.0,
+                                                           "hasar":  22.0,
+                                                           "recover":  0.8,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.78
+                                                       }
+                                             },
+                                   "stampede":  {
+                                                    "3":  {
+                                                              "act":  0.42,
+                                                              "d":  2.4,
+                                                              "eye":  5.0,
+                                                              "hasar":  0.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.7
+                                                          }
+                                                }
+                               },
+                   "dmg_mult":  1.0,
+                   "fails":  [
+
+                             ],
+                   "frames":  5030,
+                   "hit":  {
+                               "arka":  10.0,
+                               "on":  10.0
+                           },
+                   "links":  {
+                                 "bas":  true,
+                                 "govde_parlama":  9,
+                                 "goz":  1,
+                                 "kol_sag":  false,
+                                 "kol_sol":  false
+                             },
+                   "low":  {
+                               "act:beam":  0.0,
+                               "act:boulder":  -0.14,
+                               "act:gore":  0.0,
+                               "act:quake":  -0.13,
+                               "act:stampede":  -0.18,
+                               "chase":  -0.14,
+                               "recover:beam":  0.0,
+                               "recover:boulder":  -0.01,
+                               "recover:gore":  0.0,
+                               "recover:quake":  -0.12,
+                               "recover:stampede":  -0.16,
+                               "roar":  -0.05,
+                               "stun":  -0.17,
+                               "windup:beam":  0.0,
+                               "windup:boulder":  -0.17,
+                               "windup:gore":  0.0,
+                               "windup:quake":  0.0,
+                               "windup:stampede":  0.0
+                           },
+                   "low_min":  -0.18,
+                   "max_hp":  1800.0,
+                   "meshes":  66,
+                   "notes":  [
+
+                             ],
+                   "parry:gore":  true,
+                   "phase_hp":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phase_th":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phases":  [
+                                  "1",
+                                  "2",
+                                  "3"
+                              ],
+                   "radius":  1.6,
+                   "summons":  [
+                                   [
+                                       "shade",
+                                       "caster"
+                                   ],
+                                   [
+                                       "leaper",
+                                       "shade"
+                                   ]
+                               ],
+                   "top":  5.28,
+                   "wide":  4.54,
+                   "zone":  "taurus",
+                   "errors":  [
+
+                              ]
+               },
+    "gemini":  {
+                   "attacks":  {
+                                   "blades":  {
+                                                  "2":  {
+                                                            "act":  0.17,
+                                                            "d":  2.4,
+                                                            "eye":  19.93,
+                                                            "hasar":  7.8,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  true,
+                                                            "windup":  0.55
+                                                        },
+                                                  "3":  {
+                                                            "act":  0.17,
+                                                            "d":  2.4,
+                                                            "eye":  19.98,
+                                                            "hasar":  7.8,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  true,
+                                                            "windup":  0.5
+                                                        }
+                                              },
+                                   "jab":  {
+                                               "1":  {
+                                                         "act":  0.47,
+                                                         "d":  2.4,
+                                                         "eye":  20.0,
+                                                         "hasar":  18.2,
+                                                         "recover":  0.52,
+                                                         "seri":  3,
+                                                         "tele":  true,
+                                                         "windup":  1.03
+                                                     },
+                                               "2":  {
+                                                         "act":  0.48,
+                                                         "d":  2.4,
+                                                         "eye":  19.93,
+                                                         "hasar":  18.2,
+                                                         "recover":  0.45,
+                                                         "seri":  3,
+                                                         "tele":  true,
+                                                         "windup":  0.92
+                                                     },
+                                               "3":  {
+                                                         "act":  0.48,
+                                                         "d":  2.4,
+                                                         "eye":  19.93,
+                                                         "hasar":  18.2,
+                                                         "recover":  0.42,
+                                                         "seri":  3,
+                                                         "tele":  true,
+                                                         "windup":  0.83
+                                                     }
+                                           },
+                                   "lunge":  {
+                                                 "1":  {
+                                                           "act":  0.47,
+                                                           "d":  6.0,
+                                                           "eye":  19.58,
+                                                           "hasar":  13.0,
+                                                           "recover":  0.7,
+                                                           "seri":  1,
+                                                           "tele":  true,
+                                                           "windup":  0.6
+                                                       },
+                                                 "2":  {
+                                                           "act":  0.47,
+                                                           "d":  6.0,
+                                                           "eye":  19.93,
+                                                           "hasar":  13.0,
+                                                           "recover":  0.7,
+                                                           "seri":  1,
+                                                           "tele":  true,
+                                                           "windup":  0.55
+                                                       },
+                                                 "3":  {
+                                                           "act":  0.47,
+                                                           "d":  6.0,
+                                                           "eye":  19.98,
+                                                           "hasar":  13.0,
+                                                           "recover":  0.7,
+                                                           "seri":  1,
+                                                           "tele":  true,
+                                                           "windup":  0.5
+                                                       }
+                                             },
+                                   "nova":  {
+                                                "2":  {
+                                                          "act":  0.27,
+                                                          "d":  2.4,
+                                                          "eye":  19.7,
+                                                          "hasar":  11.7,
+                                                          "recover":  0.62,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.72
+                                                      },
+                                                "3":  {
+                                                          "act":  0.27,
+                                                          "d":  2.4,
+                                                          "eye":  19.73,
+                                                          "hasar":  11.7,
+                                                          "recover":  0.62,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.65
+                                                      }
+                                            },
+                                   "slash":  {
+                                                 "1":  {
+                                                           "act":  0.32,
+                                                           "d":  2.4,
+                                                           "eye":  19.55,
+                                                           "hasar":  11.7,
+                                                           "recover":  0.52,
+                                                           "seri":  2,
+                                                           "tele":  true,
+                                                           "windup":  0.88
+                                                       },
+                                                 "2":  {
+                                                           "act":  0.47,
+                                                           "d":  2.4,
+                                                           "eye":  19.76,
+                                                           "hasar":  23.4,
+                                                           "recover":  0.45,
+                                                           "seri":  3,
+                                                           "tele":  true,
+                                                           "windup":  1.1
+                                                       },
+                                                 "3":  {
+                                                           "act":  0.47,
+                                                           "d":  2.4,
+                                                           "eye":  19.65,
+                                                           "hasar":  23.4,
+                                                           "recover":  0.42,
+                                                           "seri":  3,
+                                                           "tele":  true,
+                                                           "windup":  0.98
+                                                       }
+                                             },
+                                   "starfall":  {
+                                                    "1":  {
+                                                              "act":  0.22,
+                                                              "d":  2.4,
+                                                              "eye":  19.64,
+                                                              "hasar":  13.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.7
+                                                          },
+                                                    "2":  {
+                                                              "act":  0.22,
+                                                              "d":  2.4,
+                                                              "eye":  19.8,
+                                                              "hasar":  13.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.63
+                                                          },
+                                                    "3":  {
+                                                              "act":  0.22,
+                                                              "d":  2.4,
+                                                              "eye":  19.61,
+                                                              "hasar":  26.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.57
+                                                          }
+                                                }
+                               },
+                   "capraz_isin":  true,
+                   "dmg_mult":  0.65,
+                   "fails":  [
+
+                             ],
+                   "frames":  6421,
+                   "hit":  {
+                               "arka":  10.0,
+                               "on":  10.0
+                           },
+                   "kardes_kalkti":  true,
+                   "kardes_ofkeli":  true,
+                   "links":  {
+                                 "bas":  true,
+                                 "govde_parlama":  5,
+                                 "goz":  3,
+                                 "kol_sag":  true,
+                                 "kol_sol":  true
+                             },
+                   "low":  {
+                               "act:blades":  -0.01,
+                               "act:jab":  -0.09,
+                               "act:lunge":  -0.14,
+                               "act:nova":  -0.02,
+                               "act:pincer":  -0.12,
+                               "act:slash":  -0.09,
+                               "act:starfall":  -0.04,
+                               "chase":  -0.26,
+                               "down":  -0.68,
+                               "recover:blades":  -0.05,
+                               "recover:jab":  -0.07,
+                               "recover:lunge":  -0.05,
+                               "recover:nova":  -0.02,
+                               "recover:pincer":  0.01,
+                               "recover:slash":  -0.07,
+                               "recover:starfall":  -0.04,
+                               "stun":  -0.1,
+                               "windup:blades":  0.0,
+                               "windup:jab":  -0.08,
+                               "windup:lunge":  -0.16,
+                               "windup:nova":  -0.04,
+                               "windup:pincer":  -0.22,
+                               "windup:slash":  -0.08,
+                               "windup:starfall":  -0.03
+                           },
+                   "low_min":  -0.68,
+                   "max_hp":  2200.0,
+                   "meshes":  25,
+                   "notes":  [
+
+                             ],
+                   "parry:jab":  true,
+                   "parry:slash":  true,
+                   "phase_hp":  [
+                                    0.6,
+                                    0.3
+                                ],
+                   "phase_th":  [
+                                    0.6,
+                                    0.3
+                                ],
+                   "phases":  [
+                                  "1",
+                                  "2",
+                                  "3"
+                              ],
+                   "radius":  0.9,
+                   "summons":  [
+                                   [
+                                       "shade",
+                                       "shade"
+                                   ],
+                                   [
+                                       "caster",
+                                       "leaper"
+                                   ]
+                               ],
+                   "top":  4.38,
+                   "wide":  2.63,
+                   "yer_degistirme":  true,
+                   "zone":  "gemini",
+                   "errors":  [
+
+                              ]
+               },
+    "cancer":  {
+                   "attacks":  {
+                                   "bubbles":  {
+                                                   "2":  {
+                                                             "act":  0.3,
+                                                             "d":  6.0,
+                                                             "eye":  14.96,
+                                                             "hasar":  23.3,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.68
+                                                         },
+                                                   "3":  {
+                                                             "act":  0.3,
+                                                             "d":  6.0,
+                                                             "eye":  14.96,
+                                                             "hasar":  23.3,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.6
+                                                         }
+                                               },
+                                   "maelstrom":  {
+                                                     "3":  {
+                                                               "act":  0.42,
+                                                               "d":  2.4,
+                                                               "eye":  14.96,
+                                                               "hasar":  15.5,
+                                                               "recover":  0.6,
+                                                               "seri":  1,
+                                                               "tele":  false,
+                                                               "windup":  0.72
+                                                           }
+                                                 },
+                                   "scuttle":  {
+                                                   "1":  {
+                                                             "act":  0.52,
+                                                             "d":  6.0,
+                                                             "eye":  14.79,
+                                                             "hasar":  27.2,
+                                                             "recover":  1.0,
+                                                             "seri":  1,
+                                                             "tele":  true,
+                                                             "windup":  0.8
+                                                         },
+                                                   "2":  {
+                                                             "act":  1.32,
+                                                             "d":  6.0,
+                                                             "eye":  14.96,
+                                                             "hasar":  54.3,
+                                                             "recover":  1.0,
+                                                             "seri":  2,
+                                                             "tele":  true,
+                                                             "windup":  1.13
+                                                         },
+                                                   "3":  {
+                                                             "act":  2.03,
+                                                             "d":  6.0,
+                                                             "eye":  14.96,
+                                                             "hasar":  81.5,
+                                                             "recover":  1.0,
+                                                             "seri":  3,
+                                                             "tele":  true,
+                                                             "windup":  1.37
+                                                         }
+                                               },
+                                   "shell":  {
+                                                 "1":  {
+                                                           "act":  2.02,
+                                                           "d":  2.4,
+                                                           "eye":  15.0,
+                                                           "hasar":  21.3,
+                                                           "recover":  0.82,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.42
+                                                       },
+                                                 "2":  {
+                                                           "act":  2.02,
+                                                           "d":  2.4,
+                                                           "eye":  14.8,
+                                                           "hasar":  21.3,
+                                                           "recover":  0.82,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.37
+                                                       },
+                                                 "3":  {
+                                                           "act":  2.02,
+                                                           "d":  2.4,
+                                                           "eye":  14.6,
+                                                           "hasar":  21.3,
+                                                           "recover":  0.82,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.32
+                                                       }
+                                             },
+                                   "snap":  {
+                                                "1":  {
+                                                          "act":  0.37,
+                                                          "d":  2.4,
+                                                          "eye":  14.95,
+                                                          "hasar":  42.7,
+                                                          "recover":  0.55,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  1.07
+                                                      },
+                                                "2":  {
+                                                          "act":  0.35,
+                                                          "d":  2.4,
+                                                          "eye":  14.94,
+                                                          "hasar":  21.3,
+                                                          "recover":  0.5,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  0.95
+                                                      },
+                                                "3":  {
+                                                          "act":  0.35,
+                                                          "d":  2.4,
+                                                          "eye":  14.98,
+                                                          "hasar":  21.3,
+                                                          "recover":  0.43,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  0.83
+                                                      }
+                                            },
+                                   "tide":  {
+                                                "2":  {
+                                                          "act":  0.3,
+                                                          "d":  2.4,
+                                                          "eye":  14.89,
+                                                          "hasar":  0.0,
+                                                          "recover":  0.6,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.9
+                                                      },
+                                                "3":  {
+                                                          "act":  0.3,
+                                                          "d":  2.4,
+                                                          "eye":  14.81,
+                                                          "hasar":  0.0,
+                                                          "recover":  0.6,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.78
+                                                      }
+                                            }
+                               },
+                   "dmg_mult":  0.97,
+                   "fails":  [
+
+                             ],
+                   "frames":  6160,
+                   "hit":  {
+                               "arka":  14.0,
+                               "on":  6.0
+                           },
+                   "links":  {
+                                 "bas":  true,
+                                 "govde_parlama":  13,
+                                 "goz":  2,
+                                 "kol_sag":  true,
+                                 "kol_sol":  true
+                             },
+                   "low":  {
+                               "act:bubbles":  -0.03,
+                               "act:maelstrom":  -0.04,
+                               "act:scuttle":  -0.44,
+                               "act:shell":  -0.64,
+                               "act:snap":  -0.04,
+                               "act:tide":  -0.04,
+                               "chase":  -0.33,
+                               "recover:bubbles":  -0.04,
+                               "recover:maelstrom":  -0.04,
+                               "recover:scuttle":  -0.27,
+                               "recover:shell":  -0.54,
+                               "recover:snap":  -0.04,
+                               "recover:tide":  -0.04,
+                               "roar":  -0.04,
+                               "stun":  -0.39,
+                               "windup:bubbles":  -0.04,
+                               "windup:maelstrom":  -0.04,
+                               "windup:scuttle":  -0.32,
+                               "windup:shell":  -0.4,
+                               "windup:snap":  -0.04,
+                               "windup:tide":  -0.04
+                           },
+                   "low_min":  -0.64,
+                   "max_hp":  2500.0,
+                   "meshes":  38,
+                   "notes":  [
+
+                             ],
+                   "parry:snap":  true,
+                   "phase_hp":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phase_th":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phases":  [
+                                  "1",
+                                  "2",
+                                  "3"
+                              ],
+                   "radius":  1.7,
+                   "summons":  [
+                                   [
+                                       "shade",
+                                       "caster"
+                                   ],
+                                   [
+                                       "leaper",
+                                       "shade"
+                                   ]
+                               ],
+                   "top":  4.5,
+                   "wide":  4.77,
+                   "zone":  "cancer",
+                   "errors":  [
+
+                              ]
+               },
+    "leo":  {
+                "attacks":  {
+                                "corona":  {
+                                               "3":  {
+                                                         "act":  4.67,
+                                                         "d":  2.4,
+                                                         "eye":  16.88,
+                                                         "hasar":  64.8,
+                                                         "recover":  0.9,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.75
+                                                     }
+                                           },
+                                "maul":  {
+                                             "1":  {
+                                                       "act":  0.47,
+                                                       "d":  2.4,
+                                                       "eye":  16.84,
+                                                       "hasar":  38.9,
+                                                       "recover":  0.58,
+                                                       "seri":  3,
+                                                       "tele":  true,
+                                                       "windup":  1.17
+                                                   },
+                                             "2":  {
+                                                       "act":  0.48,
+                                                       "d":  2.4,
+                                                       "eye":  16.8,
+                                                       "hasar":  38.9,
+                                                       "recover":  0.52,
+                                                       "seri":  3,
+                                                       "tele":  true,
+                                                       "windup":  1.03
+                                                   },
+                                             "3":  {
+                                                       "act":  0.48,
+                                                       "d":  2.4,
+                                                       "eye":  16.81,
+                                                       "hasar":  38.9,
+                                                       "recover":  0.45,
+                                                       "seri":  3,
+                                                       "tele":  true,
+                                                       "windup":  0.92
+                                                   }
+                                         },
+                                "pounce":  {
+                                               "1":  {
+                                                         "act":  0.53,
+                                                         "d":  6.0,
+                                                         "eye":  16.76,
+                                                         "hasar":  22.7,
+                                                         "recover":  0.92,
+                                                         "seri":  1,
+                                                         "tele":  true,
+                                                         "windup":  0.72
+                                                     },
+                                               "2":  {
+                                                         "act":  0.47,
+                                                         "d":  6.0,
+                                                         "eye":  16.96,
+                                                         "hasar":  22.7,
+                                                         "recover":  0.92,
+                                                         "seri":  1,
+                                                         "tele":  true,
+                                                         "windup":  0.65
+                                                     },
+                                               "3":  {
+                                                         "act":  0.42,
+                                                         "d":  6.0,
+                                                         "eye":  16.88,
+                                                         "hasar":  22.7,
+                                                         "recover":  0.92,
+                                                         "seri":  1,
+                                                         "tele":  true,
+                                                         "windup":  0.57
+                                                     }
+                                           },
+                                "roar":  {
+                                             "1":  {
+                                                       "act":  0.27,
+                                                       "d":  2.4,
+                                                       "eye":  16.86,
+                                                       "hasar":  11.3,
+                                                       "recover":  0.7,
+                                                       "seri":  1,
+                                                       "tele":  true,
+                                                       "windup":  0.82
+                                                   },
+                                             "2":  {
+                                                       "act":  0.27,
+                                                       "d":  2.4,
+                                                       "eye":  16.94,
+                                                       "hasar":  11.3,
+                                                       "recover":  0.7,
+                                                       "seri":  1,
+                                                       "tele":  true,
+                                                       "windup":  0.73
+                                                   },
+                                             "3":  {
+                                                       "act":  0.27,
+                                                       "d":  2.4,
+                                                       "eye":  16.75,
+                                                       "hasar":  11.3,
+                                                       "recover":  0.7,
+                                                       "seri":  1,
+                                                       "tele":  true,
+                                                       "windup":  0.63
+                                                   }
+                                         },
+                                "zenith":  {
+                                               "2":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.8,
+                                                         "hasar":  0.0,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.52
+                                                     },
+                                               "3":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.7,
+                                                         "hasar":  24.3,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.45
+                                                     }
+                                           }
+                            },
+                "dmg_mult":  0.81,
+                "fails":  [
+
+                          ],
+                "frames":  5145,
+                "hit":  {
+                            "arka":  10.0,
+                            "on":  10.0
+                        },
+                "links":  {
+                              "bas":  true,
+                              "govde_parlama":  9,
+                              "goz":  2,
+                              "kol_sag":  true,
+                              "kol_sol":  true
+                          },
+                "low":  {
+                            "act:corona":  -0.19,
+                            "act:maul":  -0.15,
+                            "act:pounce":  -0.59,
+                            "act:roar":  -0.17,
+                            "act:zenith":  -0.18,
+                            "chase":  -0.32,
+                            "recover:corona":  -0.07,
+                            "recover:maul":  -0.13,
+                            "recover:pounce":  -0.11,
+                            "recover:roar":  -0.07,
+                            "recover:zenith":  -0.07,
+                            "roar":  -0.3,
+                            "stun":  -0.39,
+                            "windup:corona":  -0.21,
+                            "windup:maul":  -0.16,
+                            "windup:pounce":  -0.67,
+                            "windup:roar":  -0.22,
+                            "windup:zenith":  -0.19
+                        },
+                "low_min":  -0.67,
+                "max_hp":  2900.0,
+                "meshes":  55,
+                "notes":  [
+
+                          ],
+                "parry:maul":  true,
+                "phase_hp":  [
+                                 0.65,
+                                 0.3
+                             ],
+                "phase_th":  [
+                                 0.65,
+                                 0.3
+                             ],
+                "phases":  [
+                               "1",
+                               "2",
+                               "3"
+                           ],
+                "radius":  1.5,
+                "summons":  [
+                                [
+                                    "shade",
+                                    "shade",
+                                    "caster"
+                                ],
+                                [
+                                    "shade",
+                                    "shade",
+                                    "leaper"
+                                ]
+                            ],
+                "top":  7.0,
+                "wide":  3.51,
+                "zone":  "leo",
+                "errors":  [
+
+                           ]
+            },
+    "virgo":  {
+                  "attacks":  {
+                                  "analysis":  {
+                                                   "1":  {
+                                                             "act":  1.73,
+                                                             "d":  2.4,
+                                                             "eye":  17.0,
+                                                             "hasar":  50.4,
+                                                             "recover":  0.42,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.52
+                                                         },
+                                                   "2":  {
+                                                             "act":  1.73,
+                                                             "d":  2.4,
+                                                             "eye":  16.65,
+                                                             "hasar":  50.4,
+                                                             "recover":  0.42,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.45
+                                                         },
+                                                   "3":  {
+                                                             "act":  1.73,
+                                                             "d":  2.4,
+                                                             "eye":  16.96,
+                                                             "hasar":  50.4,
+                                                             "recover":  0.42,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.4
+                                                         }
+                                               },
+                                  "grid":  {
+                                               "2":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.95,
+                                                         "hasar":  21.0,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.55
+                                                     },
+                                               "3":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.7,
+                                                         "hasar":  21.0,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.47
+                                                     }
+                                           },
+                                  "moon":  {
+                                               "3":  {
+                                                         "act":  0.52,
+                                                         "d":  2.4,
+                                                         "eye":  16.84,
+                                                         "hasar":  25.2,
+                                                         "recover":  1.0,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.7
+                                                     }
+                                           },
+                                  "reap":  {
+                                               "1":  {
+                                                         "act":  0.37,
+                                                         "d":  2.4,
+                                                         "eye":  17.0,
+                                                         "hasar":  46.2,
+                                                         "recover":  0.6,
+                                                         "seri":  2,
+                                                         "tele":  true,
+                                                         "windup":  1.02
+                                                     },
+                                               "2":  {
+                                                         "act":  0.35,
+                                                         "d":  2.4,
+                                                         "eye":  16.95,
+                                                         "hasar":  23.1,
+                                                         "recover":  0.55,
+                                                         "seri":  2,
+                                                         "tele":  true,
+                                                         "windup":  0.92
+                                                     },
+                                               "3":  {
+                                                         "act":  0.35,
+                                                         "d":  2.4,
+                                                         "eye":  16.7,
+                                                         "hasar":  23.1,
+                                                         "recover":  0.47,
+                                                         "seri":  2,
+                                                         "tele":  true,
+                                                         "windup":  0.78
+                                                     }
+                                           },
+                                  "sheaf":  {
+                                                "1":  {
+                                                          "act":  0.3,
+                                                          "d":  6.0,
+                                                          "eye":  16.71,
+                                                          "hasar":  18.9,
+                                                          "recover":  0.6,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.7
+                                                      },
+                                                "2":  {
+                                                          "act":  0.3,
+                                                          "d":  6.0,
+                                                          "eye":  16.84,
+                                                          "hasar":  18.9,
+                                                          "recover":  0.6,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.63
+                                                      },
+                                                "3":  {
+                                                          "act":  0.3,
+                                                          "d":  6.0,
+                                                          "eye":  16.89,
+                                                          "hasar":  18.9,
+                                                          "recover":  0.6,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.55
+                                                      }
+                                            }
+                              },
+                  "dmg_mult":  1.05,
+                  "fails":  [
+
+                            ],
+                  "frames":  4938,
+                  "hit":  {
+                              "arka":  10.0,
+                              "on":  10.0
+                          },
+                  "links":  {
+                                "bas":  true,
+                                "govde_parlama":  14,
+                                "goz":  2,
+                                "kol_sag":  true,
+                                "kol_sol":  true
+                            },
+                  "low":  {
+                              "act:analysis":  0.51,
+                              "act:grid":  0.55,
+                              "act:moon":  0.58,
+                              "act:reap":  -0.03,
+                              "act:sheaf":  0.22,
+                              "chase":  -0.09,
+                              "recover:analysis":  0.13,
+                              "recover:grid":  0.11,
+                              "recover:moon":  0.29,
+                              "recover:reap":  0.02,
+                              "recover:sheaf":  0.1,
+                              "roar":  0.38,
+                              "stun":  -0.26,
+                              "windup:analysis":  0.13,
+                              "windup:grid":  0.09,
+                              "windup:moon":  0.1,
+                              "windup:reap":  0.02,
+                              "windup:sheaf":  0.08
+                          },
+                  "low_min":  -0.26,
+                  "max_hp":  3300.0,
+                  "meshes":  33,
+                  "notes":  [
+
+                            ],
+                  "parry:reap":  true,
+                  "phase_hp":  [
+                                   0.65,
+                                   0.3
+                               ],
+                  "phase_th":  [
+                                   0.65,
+                                   0.3
+                               ],
+                  "phases":  [
+                                 "1",
+                                 "2",
+                                 "3"
+                             ],
+                  "radius":  1.1,
+                  "summons":  [
+                                  [
+                                      "shade",
+                                      "caster"
+                                  ],
+                                  [
+                                      "brute",
+                                      "leaper"
+                                  ]
+                              ],
+                  "top":  5.1,
+                  "wide":  2.78,
+                  "zone":  "virgo",
+                  "errors":  [
+
+                             ]
+              },
+    "libra":  {
+                  "attacks":  {
+                                  "blade":  {
+                                                "1":  {
+                                                          "act":  0.37,
+                                                          "d":  2.4,
+                                                          "eye":  17.0,
+                                                          "hasar":  55.2,
+                                                          "recover":  0.6,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  1.02
+                                                      },
+                                                "2":  {
+                                                          "act":  0.35,
+                                                          "d":  2.4,
+                                                          "eye":  16.95,
+                                                          "hasar":  27.6,
+                                                          "recover":  0.55,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  0.92
+                                                      },
+                                                "3":  {
+                                                          "act":  0.35,
+                                                          "d":  2.4,
+                                                          "eye":  16.7,
+                                                          "hasar":  27.6,
+                                                          "recover":  0.47,
+                                                          "seri":  2,
+                                                          "tele":  true,
+                                                          "windup":  0.78
+                                                      }
+                                            },
+                                  "equilibrium":  {
+                                                      "3":  {
+                                                                "act":  0.42,
+                                                                "d":  2.4,
+                                                                "eye":  16.7,
+                                                                "hasar":  20.7,
+                                                                "recover":  0.6,
+                                                                "seri":  1,
+                                                                "tele":  false,
+                                                                "windup":  0.47
+                                                            }
+                                                  },
+                                  "judgement":  {
+                                                    "2":  {
+                                                              "act":  0.3,
+                                                              "d":  2.4,
+                                                              "eye":  16.95,
+                                                              "hasar":  0.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.55
+                                                          },
+                                                    "3":  {
+                                                              "act":  0.3,
+                                                              "d":  2.4,
+                                                              "eye":  16.7,
+                                                              "hasar":  27.6,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.47
+                                                          }
+                                                },
+                                  "pans":  {
+                                               "1":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.71,
+                                                         "hasar":  25.3,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.7
+                                                     },
+                                               "2":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.84,
+                                                         "hasar":  25.3,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.63
+                                                     },
+                                               "3":  {
+                                                         "act":  0.3,
+                                                         "d":  2.4,
+                                                         "eye":  16.89,
+                                                         "hasar":  25.3,
+                                                         "recover":  0.6,
+                                                         "seri":  1,
+                                                         "tele":  false,
+                                                         "windup":  0.55
+                                                     }
+                                           },
+                                  "tip":  {
+                                              "1":  {
+                                                        "act":  0.42,
+                                                        "d":  2.4,
+                                                        "eye":  16.78,
+                                                        "hasar":  0.0,
+                                                        "recover":  0.6,
+                                                        "seri":  1,
+                                                        "tele":  false,
+                                                        "windup":  0.9
+                                                    },
+                                              "2":  {
+                                                        "act":  0.42,
+                                                        "d":  2.4,
+                                                        "eye":  16.95,
+                                                        "hasar":  0.0,
+                                                        "recover":  0.6,
+                                                        "seri":  1,
+                                                        "tele":  false,
+                                                        "windup":  0.82
+                                                    },
+                                              "3":  {
+                                                        "act":  0.42,
+                                                        "d":  2.4,
+                                                        "eye":  16.84,
+                                                        "hasar":  0.0,
+                                                        "recover":  0.6,
+                                                        "seri":  1,
+                                                        "tele":  false,
+                                                        "windup":  0.7
+                                                    }
+                                          }
+                              },
+                  "dmg_mult":  1.15,
+                  "fails":  [
+
+                            ],
+                  "frames":  4555,
+                  "hit":  {
+                              "arka":  10.0,
+                              "on":  10.0
+                          },
+                  "links":  {
+                                "bas":  true,
+                                "govde_parlama":  11,
+                                "goz":  2,
+                                "kol_sag":  true,
+                                "kol_sol":  true
+                            },
+                  "low":  {
+                              "act:blade":  0.0,
+                              "act:equilibrium":  0.0,
+                              "act:judgement":  0.0,
+                              "act:pans":  0.0,
+                              "act:tip":  0.0,
+                              "chase":  0.0,
+                              "recover:blade":  0.0,
+                              "recover:equilibrium":  0.0,
+                              "recover:judgement":  0.0,
+                              "recover:pans":  0.0,
+                              "recover:tip":  0.0,
+                              "roar":  0.0,
+                              "stun":  0.0,
+                              "windup:blade":  0.0,
+                              "windup:equilibrium":  0.0,
+                              "windup:judgement":  0.0,
+                              "windup:pans":  0.0,
+                              "windup:tip":  0.0
+                          },
+                  "low_min":  0.0,
+                  "max_hp":  3600.0,
+                  "meshes":  22,
+                  "notes":  [
+
+                            ],
+                  "parry:blade":  true,
+                  "phase_hp":  [
+                                   0.65,
+                                   0.3
+                               ],
+                  "phase_th":  [
+                                   0.65,
+                                   0.3
+                               ],
+                  "phases":  [
+                                 "1",
+                                 "2",
+                                 "3"
+                             ],
+                  "radius":  1.1,
+                  "summons":  [
+                                  [
+                                      "shade",
+                                      "shade",
+                                      "caster"
+                                  ],
+                                  [
+                                      "leaper",
+                                      "brute"
+                                  ]
+                              ],
+                  "top":  4.31,
+                  "wide":  2.34,
+                  "zone":  "libra",
+                  "errors":  [
+
+                             ]
+              },
+    "scorpio":  {
+                    "attacks":  {
+                                    "burrow":  {
+                                                   "2":  {
+                                                             "act":  1.52,
+                                                             "d":  2.4,
+                                                             "eye":  16.96,
+                                                             "hasar":  28.6,
+                                                             "recover":  0.62,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.45
+                                                         },
+                                                   "anka":  {
+                                                                "act":  1.52,
+                                                                "d":  2.4,
+                                                                "eye":  16.88,
+                                                                "hasar":  28.6,
+                                                                "recover":  0.62,
+                                                                "seri":  1,
+                                                                "tele":  false,
+                                                                "windup":  0.38
+                                                            }
+                                               },
+                                    "cloud":  {
+                                                  "1":  {
+                                                            "act":  0.3,
+                                                            "d":  2.4,
+                                                            "eye":  16.71,
+                                                            "hasar":  13.2,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.7
+                                                        },
+                                                  "2":  {
+                                                            "act":  0.3,
+                                                            "d":  2.4,
+                                                            "eye":  16.83,
+                                                            "hasar":  13.2,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.62
+                                                        },
+                                                  "anka":  {
+                                                               "act":  0.3,
+                                                               "d":  2.4,
+                                                               "eye":  16.96,
+                                                               "hasar":  13.2,
+                                                               "recover":  0.6,
+                                                               "seri":  1,
+                                                               "tele":  false,
+                                                               "windup":  0.53
+                                                           }
+                                              },
+                                    "dive":  {
+                                                 "anka":  {
+                                                              "act":  0.42,
+                                                              "d":  2.4,
+                                                              "eye":  16.96,
+                                                              "hasar":  24.2,
+                                                              "recover":  0.62,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.53
+                                                          }
+                                             },
+                                    "pincer":  {
+                                                   "1":  {
+                                                             "act":  0.37,
+                                                             "d":  2.4,
+                                                             "eye":  17.0,
+                                                             "hasar":  48.4,
+                                                             "recover":  0.6,
+                                                             "seri":  2,
+                                                             "tele":  true,
+                                                             "windup":  1.02
+                                                         },
+                                                   "2":  {
+                                                             "act":  0.35,
+                                                             "d":  2.4,
+                                                             "eye":  16.88,
+                                                             "hasar":  24.2,
+                                                             "recover":  0.6,
+                                                             "seri":  2,
+                                                             "tele":  true,
+                                                             "windup":  0.88
+                                                         },
+                                                   "anka":  {
+                                                                "act":  0.35,
+                                                                "d":  2.4,
+                                                                "eye":  16.7,
+                                                                "hasar":  24.2,
+                                                                "recover":  0.6,
+                                                                "seri":  2,
+                                                                "tele":  true,
+                                                                "windup":  0.75
+                                                            }
+                                               },
+                                    "ring":  {
+                                                 "anka":  {
+                                                              "act":  0.93,
+                                                              "d":  2.4,
+                                                              "eye":  16.96,
+                                                              "hasar":  44.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.53
+                                                          }
+                                             },
+                                    "sting":  {
+                                                  "1":  {
+                                                            "act":  1.55,
+                                                            "d":  6.0,
+                                                            "eye":  17.0,
+                                                            "hasar":  66.0,
+                                                            "recover":  0.9,
+                                                            "seri":  3,
+                                                            "tele":  false,
+                                                            "windup":  1.43
+                                                        },
+                                                  "2":  {
+                                                            "act":  1.55,
+                                                            "d":  6.0,
+                                                            "eye":  16.88,
+                                                            "hasar":  66.0,
+                                                            "recover":  0.9,
+                                                            "seri":  3,
+                                                            "tele":  false,
+                                                            "windup":  1.23
+                                                        },
+                                                  "anka":  {
+                                                               "act":  1.55,
+                                                               "d":  6.0,
+                                                               "eye":  16.7,
+                                                               "hasar":  66.0,
+                                                               "recover":  0.9,
+                                                               "seri":  3,
+                                                               "tele":  false,
+                                                               "windup":  1.05
+                                                           }
+                                              }
+                                },
+                    "dmg_mult":  1.1,
+                    "fails":  [
+
+                              ],
+                    "frames":  5883,
+                    "hit":  {
+                                "arka":  10.0,
+                                "on":  10.0
+                            },
+                    "links":  {
+                                  "bas":  true,
+                                  "govde_parlama":  23,
+                                  "goz":  6,
+                                  "kol_sag":  true,
+                                  "kol_sol":  true
+                              },
+                    "low":  {
+                                "act:cloud":  0.11,
+                                "act:dive":  0.11,
+                                "act:pincer":  0.11,
+                                "act:ring":  0.11,
+                                "act:sting":  0.11,
+                                "chase":  0.11,
+                                "recover:cloud":  0.11,
+                                "recover:dive":  0.11,
+                                "recover:pincer":  0.11,
+                                "recover:ring":  0.11,
+                                "recover:sting":  0.11,
+                                "roar":  0.11,
+                                "stun":  0.11,
+                                "windup:burrow":  0.11,
+                                "windup:cloud":  0.11,
+                                "windup:dive":  0.11,
+                                "windup:pincer":  0.11,
+                                "windup:ring":  0.11,
+                                "windup:sting":  0.11
+                            },
+                    "low_min":  0.11,
+                    "max_hp":  3700.0,
+                    "meshes":  33,
+                    "notes":  [
+
+                              ],
+                    "parry:pincer":  true,
+                    "phase_hp":  [
+                                     0.5,
+                                     0.35
+                                 ],
+                    "phase_th":  [
+                                     0.5
+                                 ],
+                    "phases":  [
+                                   "1",
+                                   "2",
+                                   "anka"
+                               ],
+                    "radius":  1.6,
+                    "summons":  [
+                                    [
+                                        "shade",
+                                        "shade",
+                                        "caster"
+                                    ],
+                                    [
+                                        "shade",
+                                        "leaper"
+                                    ]
+                                ],
+                    "top":  4.44,
+                    "wide":  3.86,
+                    "zone":  "scorpio",
+                    "errors":  [
+
+                               ]
+                },
+    "sagittarius":  {
+                        "attacks":  {
+                                        "galaxy":  {
+                                                       "3":  {
+                                                                 "act":  0.42,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.7,
+                                                                 "hasar":  23.0,
+                                                                 "recover":  0.55,
+                                                                 "seri":  1,
+                                                                 "tele":  false,
+                                                                 "windup":  0.62
+                                                             }
+                                                   },
+                                        "gallop":  {
+                                                       "2":  {
+                                                                 "act":  0.68,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.95,
+                                                                 "hasar":  46.0,
+                                                                 "recover":  0.92,
+                                                                 "seri":  1,
+                                                                 "tele":  true,
+                                                                 "windup":  0.82
+                                                             },
+                                                       "3":  {
+                                                                 "act":  0.6,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.84,
+                                                                 "hasar":  29.9,
+                                                                 "recover":  0.9,
+                                                                 "seri":  1,
+                                                                 "tele":  true,
+                                                                 "windup":  0.7
+                                                             }
+                                                   },
+                                        "kick":  {
+                                                     "1":  {
+                                                               "act":  0.18,
+                                                               "d":  2.4,
+                                                               "eye":  16.64,
+                                                               "hasar":  27.6,
+                                                               "recover":  0.55,
+                                                               "seri":  1,
+                                                               "tele":  true,
+                                                               "windup":  0.55
+                                                           },
+                                                     "2":  {
+                                                               "act":  0.18,
+                                                               "d":  2.4,
+                                                               "eye":  16.81,
+                                                               "hasar":  27.6,
+                                                               "recover":  0.55,
+                                                               "seri":  1,
+                                                               "tele":  true,
+                                                               "windup":  0.5
+                                                           },
+                                                     "3":  {
+                                                               "act":  0.18,
+                                                               "d":  2.4,
+                                                               "eye":  16.82,
+                                                               "hasar":  27.6,
+                                                               "recover":  0.55,
+                                                               "seri":  1,
+                                                               "tele":  true,
+                                                               "windup":  0.43
+                                                           }
+                                                 },
+                                        "pierce":  {
+                                                       "1":  {
+                                                                 "act":  0.27,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.8,
+                                                                 "hasar":  27.6,
+                                                                 "recover":  0.55,
+                                                                 "seri":  1,
+                                                                 "tele":  true,
+                                                                 "windup":  1.0
+                                                             },
+                                                       "2":  {
+                                                                 "act":  0.8,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.87,
+                                                                 "hasar":  82.8,
+                                                                 "recover":  0.55,
+                                                                 "seri":  3,
+                                                                 "tele":  true,
+                                                                 "windup":  1.9
+                                                             },
+                                                       "3":  {
+                                                                 "act":  0.8,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.96,
+                                                                 "hasar":  82.8,
+                                                                 "recover":  0.55,
+                                                                 "seri":  3,
+                                                                 "tele":  true,
+                                                                 "windup":  1.65
+                                                             }
+                                                   },
+                                        "volley":  {
+                                                       "1":  {
+                                                                 "act":  0.3,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.71,
+                                                                 "hasar":  18.4,
+                                                                 "recover":  0.55,
+                                                                 "seri":  1,
+                                                                 "tele":  false,
+                                                                 "windup":  0.7
+                                                             },
+                                                       "2":  {
+                                                                 "act":  0.3,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.84,
+                                                                 "hasar":  18.4,
+                                                                 "recover":  0.55,
+                                                                 "seri":  1,
+                                                                 "tele":  false,
+                                                                 "windup":  0.63
+                                                             },
+                                                       "3":  {
+                                                                 "act":  0.3,
+                                                                 "d":  2.4,
+                                                                 "eye":  16.89,
+                                                                 "hasar":  18.4,
+                                                                 "recover":  0.55,
+                                                                 "seri":  1,
+                                                                 "tele":  false,
+                                                                 "windup":  0.55
+                                                             }
+                                                   }
+                                    },
+                        "dmg_mult":  1.15,
+                        "fails":  [
+
+                                  ],
+                        "frames":  4762,
+                        "hit":  {
+                                    "arka":  10.0,
+                                    "on":  10.0
+                                },
+                        "links":  {
+                                      "bas":  true,
+                                      "govde_parlama":  8,
+                                      "goz":  2,
+                                      "kol_sag":  true,
+                                      "kol_sol":  true
+                                  },
+                        "low":  {
+                                    "act:galaxy":  -0.04,
+                                    "act:gallop":  -0.04,
+                                    "act:kick":  -0.24,
+                                    "act:pierce":  -0.04,
+                                    "act:volley":  -0.04,
+                                    "chase":  -0.24,
+                                    "recover:galaxy":  -0.04,
+                                    "recover:gallop":  -0.04,
+                                    "recover:kick":  -0.11,
+                                    "recover:pierce":  -0.04,
+                                    "recover:volley":  -0.04,
+                                    "roar":  -0.22,
+                                    "stun":  -0.29,
+                                    "windup:galaxy":  -0.04,
+                                    "windup:gallop":  -0.04,
+                                    "windup:kick":  -0.34,
+                                    "windup:pierce":  -0.04,
+                                    "windup:volley":  -0.04
+                                },
+                        "low_min":  -0.34,
+                        "max_hp":  4300.0,
+                        "meshes":  26,
+                        "notes":  [
+
+                                  ],
+                        "parry:kick":  true,
+                        "phase_hp":  [
+                                         0.65,
+                                         0.3
+                                     ],
+                        "phase_th":  [
+                                         0.65,
+                                         0.3
+                                     ],
+                        "phases":  [
+                                       "1",
+                                       "2",
+                                       "3"
+                                   ],
+                        "radius":  1.3,
+                        "summons":  [
+                                        [
+                                            "shade",
+                                            "shade",
+                                            "caster"
+                                        ],
+                                        [
+                                            "leaper",
+                                            "leaper"
+                                        ]
+                                    ],
+                        "top":  4.72,
+                        "wide":  3.09,
+                        "zone":  "sagittarius",
+                        "errors":  [
+
+                                   ]
+                    },
+    "capricorn":  {
+                      "attacks":  {
+                                      "avalanche":  {
+                                                        "1":  {
+                                                                  "act":  0.42,
+                                                                  "d":  2.4,
+                                                                  "eye":  16.88,
+                                                                  "hasar":  36.0,
+                                                                  "recover":  0.6,
+                                                                  "seri":  1,
+                                                                  "tele":  false,
+                                                                  "windup":  0.85
+                                                              },
+                                                        "2":  {
+                                                                  "act":  0.42,
+                                                                  "d":  2.4,
+                                                                  "eye":  16.88,
+                                                                  "hasar":  36.0,
+                                                                  "recover":  0.6,
+                                                                  "seri":  1,
+                                                                  "tele":  false,
+                                                                  "windup":  0.75
+                                                              },
+                                                        "3":  {
+                                                                  "act":  0.42,
+                                                                  "d":  2.4,
+                                                                  "eye":  16.9,
+                                                                  "hasar":  36.0,
+                                                                  "recover":  0.6,
+                                                                  "seri":  1,
+                                                                  "tele":  false,
+                                                                  "windup":  0.67
+                                                              }
+                                                    },
+                                      "frost":  {
+                                                    "2":  {
+                                                              "act":  0.3,
+                                                              "d":  2.4,
+                                                              "eye":  16.88,
+                                                              "hasar":  0.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.75
+                                                          },
+                                                    "3":  {
+                                                              "act":  0.3,
+                                                              "d":  2.4,
+                                                              "eye":  16.9,
+                                                              "hasar":  0.0,
+                                                              "recover":  0.6,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.67
+                                                          }
+                                                },
+                                      "horns":  {
+                                                    "1":  {
+                                                              "act":  0.4,
+                                                              "d":  2.4,
+                                                              "eye":  16.94,
+                                                              "hasar":  84.0,
+                                                              "recover":  0.7,
+                                                              "seri":  2,
+                                                              "tele":  true,
+                                                              "windup":  1.23
+                                                          },
+                                                    "2":  {
+                                                              "act":  0.4,
+                                                              "d":  2.4,
+                                                              "eye":  16.73,
+                                                              "hasar":  84.0,
+                                                              "recover":  0.7,
+                                                              "seri":  2,
+                                                              "tele":  true,
+                                                              "windup":  1.07
+                                                          },
+                                                    "3":  {
+                                                              "act":  0.38,
+                                                              "d":  2.4,
+                                                              "eye":  16.93,
+                                                              "hasar":  42.0,
+                                                              "recover":  0.7,
+                                                              "seri":  2,
+                                                              "tele":  true,
+                                                              "windup":  0.97
+                                                          }
+                                                },
+                                      "icering":  {
+                                                      "1":  {
+                                                                "act":  0.3,
+                                                                "d":  2.4,
+                                                                "eye":  16.88,
+                                                                "hasar":  27.0,
+                                                                "recover":  0.6,
+                                                                "seri":  1,
+                                                                "tele":  false,
+                                                                "windup":  0.85
+                                                            },
+                                                      "2":  {
+                                                                "act":  0.3,
+                                                                "d":  2.4,
+                                                                "eye":  16.88,
+                                                                "hasar":  27.0,
+                                                                "recover":  0.6,
+                                                                "seri":  1,
+                                                                "tele":  false,
+                                                                "windup":  0.75
+                                                            },
+                                                      "3":  {
+                                                                "act":  0.3,
+                                                                "d":  2.4,
+                                                                "eye":  16.9,
+                                                                "hasar":  27.0,
+                                                                "recover":  0.6,
+                                                                "seri":  1,
+                                                                "tele":  false,
+                                                                "windup":  0.67
+                                                            }
+                                                  },
+                                      "tide":  {
+                                                   "3":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  16.9,
+                                                             "hasar":  30.0,
+                                                             "recover":  0.6,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.67
+                                                         }
+                                               }
+                                  },
+                      "dmg_mult":  1.5,
+                      "fails":  [
+
+                                ],
+                      "frames":  4695,
+                      "hit":  {
+                                  "arka":  10.0,
+                                  "on":  10.0
+                              },
+                      "links":  {
+                                    "bas":  true,
+                                    "govde_parlama":  4,
+                                    "goz":  2,
+                                    "kol_sag":  false,
+                                    "kol_sol":  false
+                                },
+                      "low":  {
+                                  "act:avalanche":  -0.15,
+                                  "act:frost":  -0.14,
+                                  "act:horns":  -0.18,
+                                  "act:icering":  -0.14,
+                                  "act:tide":  -0.15,
+                                  "chase":  -0.21,
+                                  "recover:avalanche":  -0.07,
+                                  "recover:frost":  -0.07,
+                                  "recover:horns":  -0.1,
+                                  "recover:icering":  -0.07,
+                                  "recover:tide":  -0.07,
+                                  "roar":  -0.23,
+                                  "stun":  -0.07,
+                                  "windup:avalanche":  -0.17,
+                                  "windup:frost":  -0.17,
+                                  "windup:horns":  -0.1,
+                                  "windup:icering":  -0.17,
+                                  "windup:tide":  -0.16
+                              },
+                      "low_min":  -0.23,
+                      "max_hp":  4900.0,
+                      "meshes":  26,
+                      "notes":  [
+
+                                ],
+                      "parry:horns":  true,
+                      "phase_hp":  [
+                                       0.65,
+                                       0.3
+                                   ],
+                      "phase_th":  [
+                                       0.65,
+                                       0.3
+                                   ],
+                      "phases":  [
+                                     "1",
+                                     "2",
+                                     "3"
+                                 ],
+                      "radius":  1.5,
+                      "summons":  [
+                                      [
+                                          "shade",
+                                          "shade",
+                                          "caster"
+                                      ],
+                                      [
+                                          "leaper",
+                                          "brute"
+                                      ]
+                                  ],
+                      "top":  3.9,
+                      "wide":  3.98,
+                      "zone":  "capricorn",
+                      "errors":  [
+
+                                 ]
+                  },
+    "aquarius":  {
+                     "attacks":  {
+                                     "flood":  {
+                                                   "2":  {
+                                                             "act":  0.52,
+                                                             "d":  2.4,
+                                                             "eye":  18.69,
+                                                             "hasar":  0.0,
+                                                             "recover":  0.55,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.68
+                                                         },
+                                                   "3":  {
+                                                             "act":  0.52,
+                                                             "d":  2.4,
+                                                             "eye":  18.66,
+                                                             "hasar":  0.0,
+                                                             "recover":  0.55,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.62
+                                                         }
+                                               },
+                                     "newage":  {
+                                                    "3":  {
+                                                              "act":  0.52,
+                                                              "d":  2.4,
+                                                              "eye":  18.66,
+                                                              "hasar":  46.8,
+                                                              "recover":  0.55,
+                                                              "seri":  1,
+                                                              "tele":  false,
+                                                              "windup":  0.62
+                                                          }
+                                                },
+                                     "orbs":  {
+                                                  "1":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.69,
+                                                            "hasar":  39.0,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.75
+                                                        },
+                                                  "2":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.69,
+                                                            "hasar":  39.0,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.68
+                                                        },
+                                                  "3":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.66,
+                                                            "hasar":  39.0,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.62
+                                                        }
+                                              },
+                                     "pour":  {
+                                                  "1":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.69,
+                                                            "hasar":  23.4,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.75
+                                                        },
+                                                  "2":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.69,
+                                                            "hasar":  23.4,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.68
+                                                        },
+                                                  "3":  {
+                                                            "act":  0.42,
+                                                            "d":  2.4,
+                                                            "eye":  18.66,
+                                                            "hasar":  23.4,
+                                                            "recover":  0.55,
+                                                            "seri":  1,
+                                                            "tele":  false,
+                                                            "windup":  0.62
+                                                        }
+                                              },
+                                     "slam":  {
+                                                  "1":  {
+                                                            "act":  0.18,
+                                                            "d":  2.4,
+                                                            "eye":  18.61,
+                                                            "hasar":  33.8,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  true,
+                                                            "windup":  0.6
+                                                        },
+                                                  "2":  {
+                                                            "act":  0.18,
+                                                            "d":  2.4,
+                                                            "eye":  18.69,
+                                                            "hasar":  33.8,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  true,
+                                                            "windup":  0.55
+                                                        },
+                                                  "3":  {
+                                                            "act":  0.18,
+                                                            "d":  2.4,
+                                                            "eye":  18.76,
+                                                            "hasar":  33.8,
+                                                            "recover":  0.6,
+                                                            "seri":  1,
+                                                            "tele":  true,
+                                                            "windup":  0.5
+                                                        }
+                                              },
+                                     "storm":  {
+                                                   "1":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.69,
+                                                             "hasar":  23.4,
+                                                             "recover":  0.55,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.75
+                                                         },
+                                                   "2":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.69,
+                                                             "hasar":  23.4,
+                                                             "recover":  0.55,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.68
+                                                         },
+                                                   "3":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.66,
+                                                             "hasar":  23.4,
+                                                             "recover":  0.55,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.62
+                                                         }
+                                               }
+                                 },
+                     "dmg_mult":  1.3,
+                     "fails":  [
+
+                               ],
+                     "frames":  5198,
+                     "hit":  {
+                                 "arka":  10.0,
+                                 "on":  10.0
+                             },
+                     "links":  {
+                                   "bas":  true,
+                                   "govde_parlama":  4,
+                                   "goz":  2,
+                                   "kol_sag":  true,
+                                   "kol_sol":  true
+                               },
+                     "low":  {
+                                 "act:flood":  0.73,
+                                 "act:newage":  0.7,
+                                 "act:orbs":  0.71,
+                                 "act:pour":  0.6,
+                                 "act:slam":  0.38,
+                                 "act:storm":  0.65,
+                                 "chase":  0.38,
+                                 "recover:flood":  0.58,
+                                 "recover:newage":  0.74,
+                                 "recover:orbs":  0.55,
+                                 "recover:pour":  0.44,
+                                 "recover:slam":  0.4,
+                                 "recover:storm":  0.48,
+                                 "roar":  0.39,
+                                 "stun":  0.38,
+                                 "windup:flood":  0.56,
+                                 "windup:newage":  0.52,
+                                 "windup:orbs":  0.53,
+                                 "windup:pour":  0.62,
+                                 "windup:slam":  0.38,
+                                 "windup:storm":  0.57
+                             },
+                     "low_min":  0.38,
+                     "max_hp":  5400.0,
+                     "meshes":  25,
+                     "notes":  [
+
+                               ],
+                     "parry:slam":  true,
+                     "phase_hp":  [
+                                      0.65,
+                                      0.3
+                                  ],
+                     "phase_th":  [
+                                      0.65,
+                                      0.3
+                                  ],
+                     "phases":  [
+                                    "1",
+                                    "2",
+                                    "3"
+                                ],
+                     "radius":  1.3,
+                     "summons":  [
+                                     [
+                                         "shade",
+                                         "shade",
+                                         "caster"
+                                     ],
+                                     [
+                                         "leaper",
+                                         "brute"
+                                     ]
+                                 ],
+                     "top":  5.56,
+                     "wide":  2.08,
+                     "zone":  "aquarius",
+                     "errors":  [
+
+                                ]
+                 },
+    "pisces":  {
+                   "attacks":  {
+                                   "bubbles":  {
+                                                   "1":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.69,
+                                                             "hasar":  105.0,
+                                                             "recover":  0.57,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.75
+                                                         },
+                                                   "2":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.69,
+                                                             "hasar":  105.0,
+                                                             "recover":  0.57,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.68
+                                                         },
+                                                   "3":  {
+                                                             "act":  0.42,
+                                                             "d":  2.4,
+                                                             "eye":  18.66,
+                                                             "hasar":  105.0,
+                                                             "recover":  0.57,
+                                                             "seri":  1,
+                                                             "tele":  false,
+                                                             "windup":  0.62
+                                                         }
+                                               },
+                                   "cord":  {
+                                                "1":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.69,
+                                                          "hasar":  0.0,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.75
+                                                      },
+                                                "2":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.69,
+                                                          "hasar":  0.0,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.68
+                                                      },
+                                                "3":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.66,
+                                                          "hasar":  90.0,
+                                                          "recover":  0.57,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.62
+                                                      }
+                                            },
+                                   "dart":  {
+                                                "1":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.69,
+                                                          "hasar":  32.0,
+                                                          "recover":  0.57,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.75
+                                                      },
+                                                "2":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.69,
+                                                          "hasar":  32.0,
+                                                          "recover":  0.57,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.68
+                                                      },
+                                                "3":  {
+                                                          "act":  0.42,
+                                                          "d":  2.4,
+                                                          "eye":  18.66,
+                                                          "hasar":  32.0,
+                                                          "recover":  0.57,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.62
+                                                      }
+                                            },
+                                   "echo":  {
+                                                "3":  {
+                                                          "act":  0.52,
+                                                          "d":  2.4,
+                                                          "eye":  18.92,
+                                                          "hasar":  28.8,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  false,
+                                                          "windup":  0.75
+                                                      }
+                                            },
+                                   "tail":  {
+                                                "1":  {
+                                                          "act":  0.18,
+                                                          "d":  2.4,
+                                                          "eye":  18.58,
+                                                          "hasar":  41.6,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.55
+                                                      },
+                                                "2":  {
+                                                          "act":  0.18,
+                                                          "d":  2.4,
+                                                          "eye":  19.0,
+                                                          "hasar":  41.6,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.52
+                                                      },
+                                                "3":  {
+                                                          "act":  0.18,
+                                                          "d":  2.4,
+                                                          "eye":  18.97,
+                                                          "hasar":  41.6,
+                                                          "recover":  0.55,
+                                                          "seri":  1,
+                                                          "tele":  true,
+                                                          "windup":  0.47
+                                                      }
+                                            },
+                                   "whirl":  {
+                                                 "2":  {
+                                                           "act":  0.52,
+                                                           "d":  2.4,
+                                                           "eye":  18.69,
+                                                           "hasar":  44.8,
+                                                           "recover":  0.55,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.68
+                                                       },
+                                                 "3":  {
+                                                           "act":  0.52,
+                                                           "d":  2.4,
+                                                           "eye":  18.66,
+                                                           "hasar":  44.8,
+                                                           "recover":  0.55,
+                                                           "seri":  1,
+                                                           "tele":  false,
+                                                           "windup":  0.62
+                                                       }
+                                             }
+                               },
+                   "dmg_mult":  2.5,
+                   "fails":  [
+
+                             ],
+                   "frames":  5194,
+                   "hit":  {
+                               "arka":  10.0,
+                               "on":  10.0
+                           },
+                   "links":  {
+                                 "bas":  true,
+                                 "govde_parlama":  1,
+                                 "goz":  4,
+                                 "kol_sag":  false,
+                                 "kol_sol":  false
+                             },
+                   "low":  {
+                               "act:bubbles":  0.88,
+                               "act:cord":  0.79,
+                               "act:dart":  0.87,
+                               "act:echo":  0.83,
+                               "act:tail":  0.71,
+                               "act:whirl":  0.95,
+                               "chase":  0.7,
+                               "recover:bubbles":  0.86,
+                               "recover:cord":  0.8,
+                               "recover:dart":  0.88,
+                               "recover:echo":  0.81,
+                               "recover:tail":  0.74,
+                               "recover:whirl":  0.93,
+                               "roar":  0.7,
+                               "stun":  0.7,
+                               "windup:bubbles":  0.89,
+                               "windup:cord":  0.78,
+                               "windup:dart":  0.86,
+                               "windup:echo":  0.84,
+                               "windup:tail":  0.71,
+                               "windup:whirl":  0.96
+                           },
+                   "low_min":  0.7,
+                   "max_hp":  6000.0,
+                   "meshes":  16,
+                   "notes":  [
+
+                             ],
+                   "parry:tail":  true,
+                   "phase_hp":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phase_th":  [
+                                    0.65,
+                                    0.3
+                                ],
+                   "phases":  [
+                                  "1",
+                                  "2",
+                                  "3"
+                              ],
+                   "radius":  1.8,
+                   "summons":  [
+                                   [
+                                       "shade",
+                                       "shade",
+                                       "caster"
+                                   ],
+                                   [
+                                       "leaper",
+                                       "brute"
+                                   ]
+                               ],
+                   "top":  2.91,
+                   "wide":  3.26,
+                   "zone":  "pisces",
+                   "errors":  [
+
+                              ]
+               }
+}

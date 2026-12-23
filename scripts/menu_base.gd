@@ -40,7 +40,7 @@ func _ready() -> void:
 	GameData.go_load()
 	GameData.apply_settings()
 	GameData.setup_input()
-	Sfx.play_music("res://assets/music/awakening.mp3", -8.0)
+	Sfx.play_music("res://assets/music/menu.ogg", -8.0)
 	Fx.reset()
 	Fx.world = self
 
@@ -293,7 +293,7 @@ func _build_ui() -> void:
 	skl.offset_bottom = -44.0
 	root.add_child(skl)
 
-	var ver := UI.label("v0.5 · early prototype", 15, UI.GOLD_DIM)
+	var ver := UI.label("v0.17 · test build", 15, UI.GOLD_DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -230.0
 	ver.offset_top = -44.0

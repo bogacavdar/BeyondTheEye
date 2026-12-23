@@ -7,6 +7,7 @@ extends Node3D
 ## Can ve lütuflar odalar arasında taşınır. Ölürsen toplanan yıldız tozu sende kalır.
 ## Esc: duraklatma menüsü.
 
+const Evo = preload("res://scripts/evolutions.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const UI = preload("res://scripts/ui_style.gd")
 const CameraScript = preload("res://scripts/camera_rig.gd")
@@ -24,6 +25,9 @@ const SagScript = preload("res://scripts/sagittarius_boss.gd")
 const CapScript = preload("res://scripts/capricorn_boss.gd")
 const AqScript = preload("res://scripts/aquarius_boss.gd")
 const PiScript = preload("res://scripts/pisces_boss.gd")
+const VoidScript = preload("res://scripts/void_boss.gd")   # Adım 20: gizli final
+const SecretEnd = preload("res://scripts/secret_end.gd")
+const VoidMark = preload("res://scripts/void_mark.gd")
 const SkyEcho = preload("res://scripts/sky_echo.gd")
 const Ach = preload("res://scripts/achievements.gd")
 const Juice = preload("res://scripts/juice.gd")
@@ -37,9 +41,30 @@ const Boons = preload("res://scripts/boons.gd")
 const Retro = preload("res://scripts/retro.gd")
 const WBoons = preload("res://scripts/weapon_boons.gd")
 const HUB_SCENE := "res://scenes/hub.tscn"
+const Story = preload("res://scripts/story.gd")
 const ROOM_SCENE := "res://scenes/room.tscn"
+const HiddenS = preload("res://scripts/hidden.gd")                 # Adım 18: gizli odalar ve olaylar (kurallar)
+const HiddenPlay = preload("res://scripts/hidden_play.gd")
+const ArenaHidden = preload("res://scripts/arena/arena_hidden.gd")
+const HID_DOOR := Vector3(7.2, 0, -4.6)   # küçük kesik halkalı kapı: iki kapının sağında
 
 const ARENA_R := 11.0
+const NEW_ARENA := {   # Adım 15: yenilenen bölge arenaları
+	"sagittarius": preload("res://scripts/arena/arena_sagittarius.gd"),
+	"capricorn": preload("res://scripts/arena/arena_capricorn.gd"),
+	"virgo": preload("res://scripts/arena/arena_virgo.gd"),
+	"scorpio": preload("res://scripts/arena/arena_scorpio.gd"),
+	"aquarius": preload("res://scripts/arena/arena_aquarius.gd"),
+	"pisces": preload("res://scripts/arena/arena_pisces.gd"),
+	"libra": preload("res://scripts/arena/arena_libra.gd"),
+	"cancer": preload("res://scripts/arena/arena_cancer.gd"),
+	"leo": preload("res://scripts/arena/arena_leo.gd"),
+	"aries": preload("res://scripts/arena/arena_aries.gd"),   # arena grup 4
+	"taurus": preload("res://scripts/arena/arena_taurus.gd"),
+	"gemini": preload("res://scripts/arena/arena_gemini.gd"),
+	"void": preload("res://scripts/arena/arena_void.gd"),   # Adım 20: Boş On Üçüncü
+}
+var arena_mod = null
 const BOSS_DEPTH := 4
 ## Her derinlik: dalgalar listesi; her dalga: düşman tipleri
 const COMBAT := [
@@ -201,8 +226,16 @@ var local_i := 0             # bölge içindeki oda sırası (0-3 dövüş, 4 bo
 var _lonely = null           # İkiz Gölge eşleştirmesi: eşini bekleyen gölge
 var reward := ""
 var is_boss := false
+var _evo_wait := false   # Adım 19: boss sonrası evrim kartı açık (seçim bekleniyor)
 var is_rest := false
 var waves: Array = []
+var is_hidden := false      # Adım 18: gizli oda (oda sırası ilerlemez)
+var hid_kind := ""
+var event := ""             # Adım 18: bu odanın rastgele olayı
+var _hid = null             # HiddenPlay
+var _hid_acts: Array = []   # gizli odadaki etkileşimler (kapı gibi istem çıkar; tür "act:...")
+var _hid_info := {}
+var _stranger_added := false
 var alive := 0
 var pending := 0
 var earned := 0
@@ -217,9 +250,11 @@ const VOLATILE_DMG := {"libra": 13.0, "aquarius": 12.0, "pisces": 10.0}   # "pat
 var tc = null   # dokunmatik kontroller (telefon)   # bu odada doğan seçkin sayısı (GDD §13.3)
 ## BOSS EĞRİSİ (GDD §13.4): taban can ve hasar çarpanı (retro/döngü/co-op çarpanları bunların üstüne)
 const BOSS_HP := {"aries": 1400.0, "taurus": 1800.0, "gemini": 2200.0, "cancer": 2500.0, "leo": 2900.0, "virgo": 3300.0,
-	"libra": 3600.0, "scorpio": 3700.0, "sagittarius": 4300.0, "capricorn": 4900.0, "aquarius": 5400.0, "pisces": 6000.0}
+	"libra": 3600.0, "scorpio": 3700.0, "sagittarius": 4300.0, "capricorn": 4900.0, "aquarius": 5400.0, "pisces": 6000.0,
+	"void": 4000.0}   # Adım 20: Akrep (3700) ile Yay (4300) arası
 const BOSS_DMG := {"aries": 1.0, "taurus": 1.0, "gemini": 0.65, "cancer": 0.97, "leo": 0.81, "virgo": 1.05,
-	"libra": 1.15, "scorpio": 1.10, "sagittarius": 1.15, "capricorn": 1.50, "aquarius": 1.30, "pisces": 2.5}   # GDD §13.4 (Testçi 5. tur)
+	"libra": 1.15, "scorpio": 1.10, "sagittarius": 1.15, "capricorn": 1.50, "aquarius": 1.30, "pisces": 2.5,
+	"void": 1.12}   # GDD §13.4 (Testçi 5. tur)
 
 
 func _ready() -> void:
@@ -259,11 +294,17 @@ func _ready() -> void:
 		zone = "taurus"
 	local_i = room_i - int(ZONE_START[zone])
 	reward = GameData.run_reward
+	if reward.begins_with("hidden:"):
+		is_hidden = true
+		hid_kind = reward.substr(7)
+	if reward == "secret" or reward == "secret_choice":
+		# Adım 20: Akrep'ten sonraki üçüncü kapı. Oda Akrep'in boss sırasında durur; sonra Yay'a ya da eve gidilir.
+		zone = "void"
 	is_boss = local_i >= BOSS_DEPTH
 	is_rest = reward == "rest" and not is_boss
 	GameData.snapshot_run()
 	GameData.go_save()
-	if is_boss or is_rest:
+	if is_boss or is_rest or is_hidden:
 		waves = []
 	else:
 		var table: Array = _zt(COMBAT, COMBAT_T, COMBAT_G, COMBAT_C, COMBAT_L, COMBAT_V, COMBAT_B, COMBAT_S, COMBAT_Y, COMBAT_K, COMBAT_Q, COMBAT_P)
@@ -275,10 +316,24 @@ func _ready() -> void:
 			for wi in mini(nw, waves.size()):
 				(waves[wi] as Array).append("shade")
 	Sfx.play_music(_music_path(), -9.0)
-	if not GameData.almanac.has("zone:" + zone):
+	if zone != "void" and not GameData.almanac.has("zone:" + zone):
 		GameData.almanac["zone:" + zone] = 1   # almanakta burcun sayfası açılır
 
-	if zone == "pisces":
+	if is_hidden:
+		# Adım 18: gizli oda kendi arenasıyla (bölgenin rengiyle boyanır)
+		arena_mod = ArenaHidden
+		ArenaHidden.environment(self, hid_kind)
+		_hid_info = ArenaHidden.arena(self, hid_kind)
+		ArenaHidden.K.foe_rim(self, ArenaHidden.FOE_RIM[0], ArenaHidden.FOE_RIM[1])
+	elif not GameData.legacy_arena and NEW_ARENA.has(zone):
+		# Adım 15: bölgenin yeni arenası ayrı dosyada (scripts/arena/); eski hali legacy_arena ile durur
+		arena_mod = NEW_ARENA[zone]
+		arena_mod.environment(self)
+		arena_mod.arena(self)
+		var cm: Dictionary = arena_mod.get_script_constant_map()
+		if cm.has("FOE_RIM") and not arena_mod.K.rim_off:   # Adım 15 grup 3: ortak ince düşman kenar ışığı
+			arena_mod.K.foe_rim(self, cm["FOE_RIM"][0], cm["FOE_RIM"][1])
+	elif zone == "pisces":
 		_environment_pisces()
 		_arena_pisces()
 	elif zone == "aquarius":
@@ -408,15 +463,39 @@ func _ready() -> void:
 		add_child(comp)
 	_aim_moon()
 	_grade()
+	# Adım 18: sönük yıldız ve olay kararı client'a gitmeden verilir (Net.room_ready run_hid'i taşır)
+	_hid = HiddenPlay.new()
+	_hid.room = self
+	add_child(_hid)
+	var hstar := false
+	if is_hidden:
+		_hid.info = _hid_info
+	elif zone != "void":
+		event = HiddenS.event_here(room_i, reward, is_boss)
+		hstar = HiddenS.star_here(room_i, reward, is_boss)
+		HiddenS.st().erase("lit")
 	Net.room_ready(self)
+	if is_hidden:
+		_hid.start_hidden(hid_kind)
+	else:
+		_hid.start_combat(hstar, event)
 
 	if is_boss:
-		_preloaded.append(load("res://scripts/portraits.gd").tex(zone))   # §16.1: boss kartı portresi perde arkasında yüklensin
+		_preloaded.append(load("res://scripts/portraits.gd").tex("nameless" if zone == "void" else zone))   # §16.1: boss kartı portresi perde arkasında yüklensin
 	if zone == "aries" and not is_boss and ResourceLoader.exists(AriesScript.AI_MODEL) \
 			and ResourceLoader.load_threaded_get_status(AriesScript.AI_MODEL) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		ResourceLoader.load_threaded_request(AriesScript.AI_MODEL)   # §16.1: boss anında 165 ms takılma olmasın
 	if is_rest:
 		_spawn_fountain()   # başlık kart ekranında yazar (üst üste binmesin)
+	elif is_boss and zone == "void":
+		if reward == "secret_choice":
+			# seçim ekranında oyundan çıkıldıysa: dövüş bitmiş sayılır, seçim yeniden açılır
+			if not Net.is_client():
+				get_tree().create_timer(1.2).timeout.connect(_void_choice)
+		else:
+			hud.banner(Story.t(Story.NAMELESS["title"]), Story.t(Story.NAMELESS["sub"]))
+			if not Net.is_client():
+				get_tree().create_timer(1.6).timeout.connect(_spawn_boss)
 	elif is_boss:
 		if zone == "pisces":
 			hud.banner("PISCES", tr("The Dreamer"))
@@ -474,20 +553,35 @@ func _ready() -> void:
 ## Bölgeye ve boss'a özel müzik: dosya varsa onu, yoksa varsayılanı çalar.
 ## assets/music/zone_<bölge>.(ogg|mp3) · boss_<bölge>.(ogg|mp3) · boss.(ogg|mp3)
 func _music_path() -> String:
+	# Adım 21: kendi parçası varsa o, yoksa bir üst seçenek; hiçbiri yoksa eski davranış (dosyalar gelmeden bozulmaz)
 	if is_rest:
-		return "res://assets/music/akash_chamber.mp3"
+		return "res://assets/music/siginak.ogg"
+	if is_hidden and hid_kind != "mirror" and hid_kind != "trial":
+		var hp := _first_music(["gizli_oda"])
+		return hp if hp != "" else "res://assets/music/siginak.ogg"
 	var names: Array = []
-	if is_boss:
-		names = ["boss_" + zone, "boss"]
+	var el := String(load("res://scripts/elements.gd").ZONE_EL.get(zone, ""))
+	if zone == "void":
+		names = ["boss_void", "boss_pisces", "boss"]
+	elif is_boss:
+		names = ["boss_" + zone, "boss_" + el, "boss"]
 	else:
 		# önce bölgeye özel parça, yoksa bölgenin elementinin parçası (ateş/toprak/hava/su)
-		names = ["zone_" + zone, "zone_" + String(load("res://scripts/elements.gd").ZONE_EL.get(zone, ""))]
+		names = ["zone_" + zone, "zone_" + el]
+	var p := _first_music(names)
+	return p if p != "" else "res://assets/music/menu.ogg"
+
+
+## Sıradaki adlardan ilk bulunan müzik dosyası (.ogg, sonra .mp3); yoksa ""
+func _first_music(names: Array) -> String:
 	for n in names:
+		if String(n).ends_with("_"):
+			continue   # boş element adı
 		for ext in [".ogg", ".mp3"]:
 			var p: String = "res://assets/music/" + String(n) + String(ext)
 			if ResourceLoader.exists(p):
 				return p
-	return "res://assets/music/awakening.mp3"
+	return ""
 
 
 func _on_hero_hurt() -> void:
@@ -607,7 +701,7 @@ func _atmosphere(env: Environment) -> void:
 
 
 func _grade() -> void:
-	var g: Array = GRADE.get(zone, [1.0, 1.05, Color(0.02, 0.02, 0.08), 0.4])
+	var g: Array = arena_mod.GRADE if arena_mod != null else GRADE.get(zone, [1.0, 1.05, Color(0.02, 0.02, 0.08), 0.4])
 	for c in get_children():
 		if c is WorldEnvironment and c.environment != null:
 			var env: Environment = c.environment
@@ -615,6 +709,13 @@ func _grade() -> void:
 			env.adjustment_saturation = float(g[0])
 			env.adjustment_contrast = float(g[1])
 			_atmosphere(env)
+			if arena_mod != null:
+				arena_mod.post_grade(self, env)
+			# oyun içi tur: bloom sınırlı, ışıklı yerlerde ana renk kalsın. Bu beş odada oda bloom'u aynı kalır:
+			# kısılınca saldırı işaretleri sönüyordu; düşman ışıması zaten gölgelendiricide sınırlı.
+			if not zone in ["aries", "cancer", "virgo", "scorpio", "capricorn"]:
+				env.glow_intensity *= 0.65
+				env.glow_hdr_threshold += 0.25
 			break
 	var layer := CanvasLayer.new()
 	layer.layer = -1
@@ -1449,6 +1550,7 @@ func _floor_glyph(g: String, col: Color) -> void:
 	lb.double_sided = true
 	lb.rotation_degrees = Vector3(-90, 45, 0)
 	lb.position = Vector3(0, 0.03, 0)
+	lb.add_to_group("bte_floor_glyph")   # 16: saldırı işareti üstüne gelince cues.gd söndürür
 	add_child(lb)
 
 
@@ -2151,14 +2253,17 @@ func _embers(heat: float) -> void:
 	em.emission_box_extents = Vector3(ARENA_R + 6.0, 0.5, ARENA_R + 6.0)
 	em.direction = Vector3(0.3, 1, 0.1)
 	em.spread = 25.0
-	em.gravity = Vector3(0.2, 0.6, 0)
-	em.initial_velocity_min = 0.6
-	em.initial_velocity_max = 1.6
+	# Adım 19 düzeltmesi: kıvılcımlar en çok ~6 m yükselir (eskiden ~14 m: kameranın önünden geçen biri
+	# ekranda büyük, düz turuncu bir kare olarak görünüyordu); yumuşak yuvarlak dokulu
+	em.gravity = Vector3(0.2, 0.25, 0)
+	em.initial_velocity_min = 0.5
+	em.initial_velocity_max = 1.0
 	em.scale_amount_min = 0.4
 	em.scale_amount_max = 1.0
 	var q := QuadMesh.new()
 	q.size = Vector2(0.07, 0.07)
 	var m := _glow(Color(1.0, 0.55, 0.15), 5.0)
+	m.albedo_texture = Fx._soft_circle()
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true
@@ -2276,7 +2381,7 @@ func _process(delta: float) -> void:
 		return   # client: dalgalar, kapılar ve ödüller host'ta işler
 	if ended:
 		return
-	if not cleared and not is_boss and alive <= 0 and pending <= 0:
+	if not cleared and not is_boss and not is_hidden and alive <= 0 and pending <= 0:
 		_next_wave_t -= delta
 		if _next_wave_t <= 0.0:
 			if wave + 1 < waves.size():
@@ -2291,7 +2396,7 @@ func _process(delta: float) -> void:
 	var near = null
 	var best := 2.6
 	var p2_near := false
-	for d in doors:
+	for d in doors + _hid_acts:
 		var dp: Vector3 = d["pos"]
 		for h in ([hero, hero2] if hero2 != null else [hero]):
 			if h.dead:
@@ -2304,12 +2409,14 @@ func _process(delta: float) -> void:
 	# E kuralı (GDD §8): kapı menzilindeki kahramanda klavye E'si yalnızca etkileşimdir
 	for h in ([hero, hero2] if hero2 != null else [hero]):
 		var hn := false
-		for d in doors:
+		for d in doors + _hid_acts:
 			var dp2: Vector3 = d["pos"]
 			if Vector2(h.global_position.x - dp2.x, h.global_position.z - dp2.z).length() < 2.6:
 				hn = true
-		h.interact_near = hn
-	hud.prompt = String(near["title"]) if near != null else ""
+		h.interact_near = hn or _void_near(h)
+	if near != null or not _void_prompt:   # gölgenin bırakma istemi kapı yokken korunur
+		hud.prompt = String(near["title"]) if near != null else ""
+		hud.prompt_void = near != null and String(near["type"]) == "secret"
 	if near != null:
 		hud.prompt_glyph = String(near["glyph"])
 		hud.prompt_color = near["color"]
@@ -2321,6 +2428,11 @@ func _process(delta: float) -> void:
 
 
 func _spawn_wave(kinds_in: Array) -> void:
+	if event == "stranger" and _hid != null and not _stranger_added and wave >= waves.size() - 1:
+		# Adım 18, Yabancı: son dalgaya başka bölgeden tek seçkin
+		_stranger_added = true
+		kinds_in = kinds_in.duplicate()
+		kinds_in.append(_hid.stranger_kind())
 	# önce yakın dövüşçüler, sonra arkadan büyücüler
 	var kinds: Array = []
 	for k in kinds_in:
@@ -2360,9 +2472,14 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 	if ended:
 		return
 	pending -= 1
+	var sz := ""
+	if kind.begins_with("@"):
+		var sp := kind.substr(1).split(":")
+		sz = sp[0]
+		kind = sp[1]
 	var e = EnemyScript.new()
 	e.kind = kind
-	e.zone = _mixed_zone()
+	e.zone = sz if sz != "" else _mixed_zone()
 	e.room_zone = zone
 	e.room_local = local_i
 	e.hero = hero
@@ -2377,6 +2494,8 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 			e.elite = randf() < elite_ch
 			if e.elite:
 				_elites += 1
+	if sz != "":
+		e.elite = true   # Yabancı: her zaman seçkin
 	if e.elite and room_i >= 2:
 		# ortak seçkin özellikleri: Koç-İkizler'de tek, Yengeç'ten itibaren iki (odanın bölgesine göre)
 		var pool: Array = ["shielded", "swift", "splitting", "healer", "volatile", "phantom"]
@@ -2407,6 +2526,11 @@ func _spawn_enemy(pos: Vector3, kind: String) -> void:
 		e._face = to.normalized()
 	e.killed.connect(_on_killed)
 	alive += 1
+	if sz != "" and _hid != null:
+		e.set_meta("stranger", true)
+		e.killed.connect(_hid.stranger_killed)
+	if event == "wind":
+		e.speed *= HiddenS.WIND   # Merkür Rüzgârı: yalnız hareket hızı
 	Sfx.play("enemyattack", -14.0, 0.1, 120, 1.0)
 	# İkiz Gölgeler çift olarak eşleşir
 	if (e.zone == "gemini" or e.zone == "libra") and kind == "shade":
@@ -2628,6 +2752,9 @@ func _mote(p: Vector3, value: int) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_name_scene_tick()
+	if zone == "void":
+		_void_tick(delta)
 	if Net.is_client():
 		return
 	_tick_hazards(delta)
@@ -2666,7 +2793,7 @@ var _hazard_t := 6.0
 func _tick_hazards(delta: float) -> void:
 	if room_i < 2:
 		return   # ilk iki oda tehlikesiz: oyuncu kontrollere alışsın
-	if is_boss or is_rest or cleared or ended or hero == null or hero.dead:
+	if is_boss or is_rest or is_hidden or cleared or ended or hero == null or hero.dead:
 		return
 	if wave < 0 or alive <= 0:
 		return
@@ -2883,6 +3010,11 @@ func _on_cleared() -> void:
 	elif zone == "pisces":
 		bonus = int(round(float(bonus) * 5.5))
 	bonus = int(round(float(bonus) * _retro_mult()))
+	if event == "eclipse":
+		# Adım 18, Kısa Tutulma: oda tozu +%50
+		var ex := mini(int(round(float(bonus) * 0.5)), HiddenS.dust_left())
+		bonus += ex
+		HiddenS.st()["dust"] = int(HiddenS.st().get("dust", 0)) + ex
 	# AY TAŞI: dövüş odalarından ara sıra düşer
 	if not is_rest and not is_boss and randf() < 0.22:
 		GameData.moonstones += 1
@@ -2916,6 +3048,20 @@ func _on_cleared() -> void:
 
 
 func _on_boon_picked(_id: String) -> void:
+	if _id.begins_with("evo_"):
+		# Adım 19: evrim seçildi (ya da "Şimdi değil": kart sonraki boss'ta yine gelir). Kapıları boss akışı açar.
+		if _id != "evo_skip":
+			Evo.record(_id)
+			Net.sync_boons()
+			for h in [hero, hero2]:
+				if h != null and is_instance_valid(h):
+					h.refresh_stats()
+					Evo.ceremony.call_deferred(h, self)
+			if GameData.has_saved_run():
+				GameData.saved_run["boons"] = GameData.run_boons.duplicate()   # yarıda bırakılırsa evrim devamda kalır
+			GameData.go_save()
+		_evo_wait = false
+		return
 	if _id == "altar_full":
 		# Dolunay: canın %40'ı (Doğum Haritası "Eve Dönüş" ile %50 fazla)
 		var hm := 1.5 if load("res://scripts/birth_chart.gd").has_power(GameData.chart, "Homeward") else 1.0
@@ -2936,6 +3082,7 @@ func _spawn_doors() -> void:
 	var next := local_i + 1
 	if next >= BOSS_DEPTH:
 		_add_door(Vector3(0, 0, -7.5), "boss")
+		_hidden_door()
 		return
 	var p1 := Boons.random_planet()
 	var t2 := "boon:" + Boons.random_planet(p1)
@@ -2948,12 +3095,25 @@ func _spawn_doors() -> void:
 		t2 = "rest"
 	var types := ["boon:" + p1, t2]
 	types.shuffle()
+	var hs := HiddenS.st()
+	if is_hidden and hs.get("back") is Array and (hs["back"] as Array).size() == 2:
+		types = (hs["back"] as Array).duplicate()   # gizli odadan dönüş: önceki odanın kapıları
+	else:
+		hs["back"] = types.duplicate()
 	if Retro.rank(GameData.retro, "neptune") > 0:
 		# Neptün sisi: tek kapı
 		_add_door(Vector3(0, 0, -7.5), String(types[0]))
+		_hidden_door()
 		return
 	_add_door(Vector3(-3.4, 0, -7.5), String(types[0]))
 	_add_door(Vector3(3.4, 0, -7.5), String(types[1]))
+	_hidden_door()
+
+
+## Adım 18: sönük yıldız yandıysa iki kapının yanında küçük kesik halkalı üçüncü kapı
+func _hidden_door() -> void:
+	if not is_hidden and zone != "void" and HiddenS.star_lit(room_i):
+		_add_door(HID_DOOR, "hidden")
 
 
 func _door_info(type: String) -> Dictionary:
@@ -3018,11 +3178,20 @@ func _door_info(type: String) -> Dictionary:
 			return {"glyph": "\u2649", "color": Color(0.55, 1.0, 0.45), "label": "TAURUS", "title": tr("ONWARD TO TAURUS")}
 		"home":
 			return {"glyph": "\u2609", "color": Color(1.0, 0.85, 0.5), "label": "OBSERVATORY", "title": tr("RETURN TO OBSERVATORY")}
+		"secret":
+			return {"glyph": "", "color": Color(0.8, 0.66, 0.34), "label": "", "title": " "}   # yazısız; ipucunda yalnız motif
 	return {"glyph": "?", "color": Color.WHITE, "label": "", "title": ""}
 
 
 func _add_door(pos: Vector3, type: String) -> void:
 	Net.send_door(pos, type)
+	if type == "secret":
+		_add_secret_door(pos)
+		return
+	if type == "hidden":
+		var hroot: Node3D = ArenaHidden.hidden_door(self, pos)
+		doors.append({"node": hroot, "type": "hidden", "pos": pos, "title": HiddenS.t(["A NARROW DOOR", "DAR KAPI"]), "glyph": "✧", "color": ArenaHidden.SILVER})
+		return
 	var info := _door_info(type)
 	var col: Color = info["color"]
 	var root := Node3D.new()
@@ -3096,6 +3265,11 @@ var _leaving := false
 var _preloaded: Array = []   # perde arkasında önceden yüklenen kaynaklar (önbellekte kalsın diye tutulur)
 
 func _enter_door(type: String) -> void:
+	if type.begins_with("act:"):
+		# Adım 18: gizli odadaki etkileşim (kapı değil)
+		if _hid != null and not _leaving:
+			_hid.act(type)
+		return
 	# perde kapanırken kapı bir daha tetiklenmesin (GDD §16.1)
 	if _leaving:
 		return
@@ -3107,6 +3281,26 @@ func _enter_door(type: String) -> void:
 		GameData.mark_hint("doors")   # §19.3: kapı seçilince yazılır
 	if type == "home":
 		_leave()
+		return
+	if type == "hidden":
+		# Adım 18: gizli oda. Oda sırası değişmez; bitince bu odanın kapıları yeniden sunulur.
+		GameData.run_room = room_i
+		GameData.run_reward = "hidden:" + HiddenS.pick_kind()
+		GameData.run_hp = hero.hp
+		_save_hp2(0.0)
+		GameData.go_save()
+		Sfx.play("dash", -4.0, 0.0, 0, 0.7)
+		Curtain.go(ROOM_SCENE)
+		return
+	if type == "secret":
+		# Adım 20: Boş On Üçüncü. Oda sırası değişmez (Akrep'in boss sırası); sonra Yay'a ya da eve.
+		GameData.run_room = room_i
+		GameData.run_reward = "secret"
+		GameData.run_hp = hero.hp
+		_save_hp2(0.0)
+		GameData.go_save()
+		Sfx.play("dash", -4.0, 0.0, 0, 0.45)
+		Curtain.go(ROOM_SCENE)
 		return
 	if type == "cycle_gate":
 		# Sonsuz Gökyüzü: aynı run, bir üst döngüde Koç'tan devam (canın yarısı yenilenir)
@@ -3183,9 +3377,16 @@ func _boss_intro() -> void:
 	Juice.ring_wave(self, bpos, zc, 7.0, 0.8)
 	Fx.flash_light(bpos + Vector3(0, 3, 0), zc, 10.0, 16.0, 0.8)
 	var bt = boss.get("title")
-	hud.boss_card(String(glyphs.get(zone, "✦")), String(bt) if bt != null else zone.to_upper(), zc)
+	# Adım 17: kartta burcun karşılaşma (ya da yenilip dönünce dönüş) sözü. İlk karşılaşmada giriş en çok 4 sn,
+	# tuşla geçilir; sonrakilerde bugünkü 2,2 sn. Çevrim içi oyunda giriş süresi 2,2 kalır (kart 4 sn'ye kadar görünür).
+	var info: Dictionary = Story.meet_nameless() if zone == "void" else Story.meet(zone)
+	var first := bool(info["first"])
+	var hold := 4.0 if (first and not Net.online()) else 2.2
+	var card_dur := 4.0 if first else 3.2
+	hud.boss_card("" if zone == "void" else String(glyphs.get(zone, "✦")), String(bt) if bt != null else zone.to_upper(), zc, info["lines"], card_dur, first)
+	Net.send_story("meet", zone, 0)
 	if boss.get("_global_cd") != null:
-		boss._global_cd = maxf(float(boss._global_cd), 2.4)
+		boss._global_cd = maxf(float(boss._global_cd), hold + 0.2)
 	hero.frozen = true
 	if hero2 != null:
 		hero2.frozen = true
@@ -3193,19 +3394,120 @@ func _boss_intro() -> void:
 	if cam != null and is_instance_valid(cam) and boss is Node3D:
 		cam.target = boss
 		Juice.zoom_punch(6.0, 2.2)
-	get_tree().create_timer(2.2).timeout.connect(func():
+	_intro_open = true
+	var finish := func():
+		if not _intro_open:
+			return
+		_intro_open = false
 		if hero2 != null and is_instance_valid(hero2):
 			hero2.frozen = false
 		if hero != null and is_instance_valid(hero):
 			hero.frozen = false
 			if cam != null and is_instance_valid(cam):
-				cam.target = _cam_focus if _cam_focus != null else hero)
+				cam.target = _cam_focus if _cam_focus != null else hero
+	get_tree().create_timer(hold).timeout.connect(finish)
+	if first and not Net.online():
+		# geçilirse: kahramanlar çözülür, boss bugünkü girişin sonundaki gibi kısa bir aradan sonra saldırır
+		hud.card_skipped.connect(func():
+			if boss != null and is_instance_valid(boss) and boss.get("_global_cd") != null:
+				boss._global_cd = minf(float(boss._global_cd), 0.25)
+			finish.call(), CONNECT_ONE_SHOT)
+
+
+var _intro_open := false
+
+
+## Adım 17: çevrim içi client'ta boss girişi / arınma / Balık yankısı (kendi kaydına yazar, kendi tuşuyla geçer)
+func net_story(kind: String, z: String, n: int) -> void:
+	var gl := Story.GLYPH
+	var zc: Color = Color(Elements.INFO[String(Elements.ZONE_EL.get(z, "fire"))]["col"]) if Elements.ZONE_EL.has(z) else Color(1.0, 0.85, 0.5)
+	match kind:
+		"say":
+			if n >= 0 and n < VOID_SAY.size():
+				hud.say_line(Story.t(Story.NAMELESS[VOID_SAY[n]]))
+		"choice":
+			_void_choice()
+		"ending":
+			_void_ending(["name", "nameless"][clampi(n, 0, 1)])
+		"meet":
+			var info: Dictionary = Story.meet_nameless() if z == "void" else Story.meet(z)
+			var bt = hud.boss.get("title") if hud.boss != null and is_instance_valid(hud.boss) else null
+			hud.boss_card("" if z == "void" else String(gl.get(z, "✦")), String(bt) if bt != null else Story.t(Story.SIGN_NAME.get(z, ["?", "?"])), zc,
+				info["lines"], 4.0 if bool(info["first"]) else 3.2, false)
+		"purify":
+			hud.purify_card(z, String(gl.get(z, "✦")), Story.t(Story.SIGN_NAME.get(z, ["?", "?"])), zc, Story.purify(z))
+			GameData.go_save()
+		"echo":
+			_echo_word(n)
+		"hid":
+			if _hid != null:
+				_hid.net(z, n)
+
+
+## Balık'ın son evresi: yankı sayısı (0-10); 10 = on birinci yankı, ad anı
+var _echo_i := 0
+
+
+func _echo_word(i: int) -> void:
+	_echo_i = maxi(_echo_i, i + 1)
+	var sg := ""
+	if i < Story.SIGNS.size():
+		sg = "ECHO OF " + Story.SIGN_NAME[Story.SIGNS[i]][0]
+	hud.echo_word(i, sg)
+	if i >= 10:
+		_name_scene_start()
+
+
+## AD ANI (Adım 17 düzeltme): on birinci yankıda savaş durur. Boss saldırmaz, oyuncular donar ve hasar almaz,
+## etkin saldırılar temizlenir; HUD sahneyi çizer. Ağaç duraklatılmaz (çevrim içinde iki taraf aynı süreyi alır).
+var _ns_played := false
+var _ns_done := false
+
+
+func _name_scene_start() -> void:
+	if _ns_played:
+		return
+	_ns_played = true
+	var seen := bool(Story.st().get("named", false))
+	if not hud.name_scene_done.is_connected(_name_scene_end):
+		hud.name_scene_done.connect(_name_scene_end)
+	hud.start_name_scene(seen and not Net.online())
+	if not seen:
+		Story.mark("named")
+		GameData.go_save()
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h):
+			h.frozen = true
+			h._invuln = maxf(h._invuln, 0.5)
+
+
+func _name_scene_tick() -> void:
+	if hud == null or hud._name_t < 0.0:
+		return
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		boss._global_cd = maxf(boss._global_cd, 0.8)
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h):
+			h.frozen = true
+			h._invuln = maxf(h._invuln, 0.5)
+	if has_method("_cancel_hostile_effect"):
+		for e in get_children():
+			call("_cancel_hostile_effect", e)
+
+
+func _name_scene_end() -> void:
+	_ns_done = true
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h) and not h.dead:
+			h.frozen = false
 
 
 func _spawn_boss() -> void:
 	if ended:
 		return
-	if zone == "pisces":
+	if zone == "void":
+		boss = VoidScript.new()
+	elif zone == "pisces":
 		boss = PiScript.new()
 	elif zone == "aquarius":
 		boss = AqScript.new()
@@ -3244,8 +3546,16 @@ func _spawn_boss() -> void:
 	boss.summon.connect(_on_summon)
 	if boss.has_signal("hint"):
 		boss.hint.connect(func(a: String, b: String): hud.banner(a, b))
+	if boss.has_signal("say"):
+		boss.say.connect(func(k: String):
+			Net.send_story("say", "void", VOID_SAY.find(k))
+			hud.say_line(Story.t(Story.NAMELESS[k])))
+	if boss.has_signal("echo_word"):
+		boss.echo_word.connect(func(i: int, _sg: String):
+			Net.send_story("echo", zone, i)
+			_echo_word(i))
 	# SONSUZ GÖKYÜZÜ: her boss düzenli aralıklarla başka bir burcun yankısını taşır (Balık zaten taşıyor)
-	if GameData.run_cycle > 0 and zone != "pisces":
+	if GameData.run_cycle > 0 and zone != "pisces" and zone != "void":
 		var ec := SkyEcho.new()
 		ec.hero = hero
 		ec.par = self
@@ -3301,6 +3611,9 @@ func _on_summon(kinds: Array) -> void:
 
 
 func _on_boss_killed(_b) -> void:
+	if zone == "void":
+		_void_won(_b)
+		return
 	victory = true
 	cleared = true
 	# boss ölümü: ağır çekim, sonra boss'un takımyıldızı göğe çizilir
@@ -3309,6 +3622,23 @@ func _on_boss_killed(_b) -> void:
 	var bpos: Vector3 = _b.global_position if _b != null and is_instance_valid(_b) else Vector3.ZERO
 	var zc: Color = Color(Elements.INFO[String(Elements.ZONE_EL.get(zone, "fire"))]["col"]) if Elements.ZONE_EL.has(zone) else Color(1.0, 0.85, 0.5)
 	get_tree().create_timer(1.4).timeout.connect(func(): Juice.boss_constellation(self, bpos, zone, zc.lerp(Color.WHITE, 0.35)))
+	# Adım 17: Balık yenildiğinde ad henüz çıkmadıysa, kalan yankılar hızla gelir ve ad çıkar; sonra arınma sözü
+	# Yankılar bitmeden yenildiyse kalan sözler hızla gelir ve ad anı ölümden sonra oynar; arınma sözü sahneden sonra
+	var plines: Array = Story.purify(zone)
+	if zone == "pisces":
+		if not _ns_played:
+			var e0 := _echo_i
+			for j in range(e0, 11):
+				var jj: int = j
+				get_tree().create_timer(0.25 + 0.16 * float(jj - e0)).timeout.connect(func():
+					if ended:
+						return
+					Net.send_story("echo", zone, jj)
+					_echo_word(jj))
+	else:
+		get_tree().create_timer(1.6).timeout.connect(func():
+			hud.purify_card(zone, String(Story.GLYPH.get(zone, "✦")), Story.t(Story.SIGN_NAME.get(zone, ["?", "?"])), zc, plines)
+			Net.send_story("purify", zone, 0))
 	# başarımlar
 	Ach.unlock("BOSS_" + zone.to_upper())
 	if not _boss_hurt:
@@ -3338,7 +3668,28 @@ func _on_boss_killed(_b) -> void:
 	await get_tree().create_timer(1.6).timeout
 	if ended:
 		return
+	# Adım 19: koşulu tutan silah evrimi boss yenilince ödülden (yıldız tozu ve kapılar) önce kart olarak gelir.
+	# Arınma kartı bitene dek bekler; son boss (Balık) finalinde gelmez. Seçilene ya da "Şimdi değil"e dek akış durur.
+	if zone != "pisces" and not Net.is_client():
+		var evs: Array = Evo.offer_list(GameData.chosen_weapon, GameData.run_boons)
+		if not evs.is_empty():
+			while hud.story_busy() and not ended:
+				await get_tree().process_frame
+			if ended:
+				return
+			_evo_wait = true
+			boon_ui.open_evo(evs)
+			while _evo_wait and not ended:
+				await get_tree().process_frame
+			if ended:
+				return
 	if zone == "pisces":
+		while not _ns_done and not ended:
+			await get_tree().process_frame
+		if ended:
+			return
+		hud.purify_card(zone, String(Story.GLYPH.get(zone, "✦")), Story.t(Story.SIGN_NAME.get(zone, ["?", "?"])), zc, plines)
+		Net.send_story("purify", zone, 0)
 		# FİNAL: on iki takımyıldızın hepsi arındı
 		var first_all := not GameData.pisces_defeated
 		var amount_p := PI_DUST + (PI_FIRST_BONUS if first_all else 0)
@@ -3422,6 +3773,15 @@ func _on_boss_killed(_b) -> void:
 		Fx.flash_light(Vector3(0, 4, 0), Color(0.5, 1.0, 0.3), 10.0, 25.0, 1.5)
 		GameData.go_save()
 		await get_tree().create_timer(1.5).timeout
+		if Story.door_open():
+			# Adım 20: on iki anı toplandıysa üçüncü, işaretsiz kapı (Akrep ile Yay'ın arası: ortada)
+			_add_door(Vector3(-5.2, 0, -7.2), "sagittarius_gate")
+			_add_door(Vector3(0, 0, -8.0), "secret")
+			_add_door(Vector3(5.2, 0, -7.2), "home")
+			if not bool(Story.st().get("secret_door", false)):
+				Story.mark("secret_door")
+				GameData.go_save()
+			return
 		_add_door(Vector3(-3.4, 0, -7.5), "sagittarius_gate")
 		_add_door(Vector3(3.4, 0, -7.5), "home")
 		return
@@ -3564,8 +3924,8 @@ func _coop_tick(delta: float) -> void:
 	if _retarget_t <= 0.0:
 		_retarget_t = 0.35
 		for e in get_tree().get_nodes_in_group("enemies"):
-			if e == null or not is_instance_valid(e) or bool(e.get("dead")):
-				continue
+			if e == null or not is_instance_valid(e) or bool(e.get("dead")) or e.has_meta("owner"):
+				continue   # Adım 18: Ayna Kuyusu'nun yansımaları kendi oyuncusuna bağlı
 			var best = null
 			var bd := 1.0e9
 			for h in [hero, hero2]:
@@ -3629,7 +3989,9 @@ func net_run_over(death: bool) -> void:
 	ended = true
 	if death:
 		GameData.death_hint_pending = true
-		hud.death_screen(GameData.run_dust)
+		if hud.boss != null and is_instance_valid(hud.boss) and not bool(hud.boss.get("dead")):
+			Story.lost_to(zone)
+		hud.death_screen(GameData.run_dust, Story.died())
 		await get_tree().create_timer(3.5).timeout
 	_leave()
 
@@ -3639,9 +4001,13 @@ func _on_hero_died() -> void:
 	ended = true
 	GameData.death_hint_pending = true   # §19.4: Gözlemevi'nde Doğum Haritası kartı
 	GameData.last_run_msg = tr("The stars remember you. Gathered this run: %d stardust") % GameData.run_dust
+	# Adım 17: boss dövüşünde ölünce bir sonraki karşılaşmada dönüş sözü; ölüm ekranında tek satır
+	if boss != null and is_instance_valid(boss) and not boss.dead:
+		Story.lost_to(zone)
+	var dline := Story.died()
 	GameData.go_save()
 	await get_tree().create_timer(1.0).timeout
-	hud.death_screen(GameData.run_dust)
+	hud.death_screen(GameData.run_dust, dline)
 	await get_tree().create_timer(3.5).timeout
 	_leave()
 
@@ -3665,3 +4031,238 @@ func _leave() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	Curtain.go(HUB_SCENE)
+
+
+
+# ---------------------------------------------------------------- GİZLİ FİNAL (Adım 20, HIKAYE.md §8)
+## Gölgenin sözleri (çevrim içinde sıra numarasıyla gider)
+const VOID_SAY := ["core", "revive", "heavy", "last", "gone"]
+const RELEASE_HOLD := 1.6
+var _release_t := 0.0
+var _void_ui = null
+var _void_done := false
+var _void_prompt := false   # _void_tick bırakma istemini yazdı mı
+var _void_cine := false     # bırakma anı: arayüz gizli, kamera yakın, Yolcu silahını indirir (seçim açılana kadar)
+var _void_cam0 := Vector3.ZERO
+var _void_mid: Node3D = null
+const VOID_ZOOM := 0.65     # kamera uzaklığı %35 kısalır
+
+
+## Gizli kapı: yazısız, madalyonsuz. Dikey kesik halka, içi koyu leke, çevresinde on üç yerden on ikisinde nokta.
+func _add_secret_door(pos: Vector3) -> void:
+	var col := Color(0.8, 0.66, 0.34)
+	var root := Node3D.new()
+	root.position = pos
+	add_child(root)
+	var ring := MeshInstance3D.new()
+	ring.mesh = VoidMark.ring_mesh(1.4, 0.16, 0.14, VoidMark.GAP_ANGLE)
+	ring.material_override = _glow(col, 1.1)
+	ring.rotation.x = PI * 0.5
+	ring.position = Vector3(0, 1.8, 0)
+	root.add_child(ring)
+	var inner := MeshInstance3D.new()
+	inner.mesh = VoidMark.ring_mesh(1.24, 0.05, 0.06, VoidMark.GAP_ANGLE, VoidMark.GAP_HALF * 1.3)
+	inner.material_override = _mat(Color(0.62, 0.52, 0.26), 0.8, 0.4)
+	inner.rotation.x = PI * 0.5
+	inner.position = Vector3(0, 1.8, 0.02)
+	root.add_child(inner)
+	var blot := MeshInstance3D.new()
+	blot.mesh = VoidMark.blot_mesh(1.75)
+	blot.material_override = VoidMark.blot_mat()
+	blot.rotation.x = PI * 0.5
+	blot.position = Vector3(0, 1.8, 0.05)
+	blot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	root.add_child(blot)
+	for j in 13:
+		if j == 8:
+			continue
+		var a := -PI * 0.5 + TAU * float(j) / 13.0
+		var s := SphereMesh.new()
+		s.radius = 0.07
+		s.height = 0.14
+		_mesh(s, Vector3(cos(a) * 1.68, 1.8 - sin(a) * 1.68, 0), _glow(col, 1.6), root)
+	var floor_ring := Skills.ring(1.9, Color(col.r, col.g, col.b, 0.45))
+	floor_ring.position.y = 0.05
+	root.add_child(floor_ring)
+	var l := OmniLight3D.new()
+	l.light_color = Color(0.85, 0.8, 0.6)
+	l.light_energy = 0.8
+	l.omni_range = 5.0
+	l.position = Vector3(0, 2.0, 1.0)
+	root.add_child(l)
+	root.scale = Vector3(0.01, 0.01, 0.01)
+	var tw := root.create_tween()
+	tw.tween_property(root, "scale", Vector3.ONE, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	doors.append({"node": root, "type": "secret", "pos": pos, "title": " ", "glyph": "", "color": col})
+
+
+## Son düşüş: yanına gelen kahraman etkileşim tuşunu basılı tutarak gölgeyi bırakır (vurulmaz)
+## Bırakma anının sahnesi: arayüz gizlenir, kamera Yolcu ile Adsız'ın ortasına %35 yaklaşır, Yolcu silahını indirir.
+## Ağaç duraklatılmaz (çevrim içinde de akar).
+func _void_scene(on: bool, delta: float) -> void:
+	if on and not _void_cine:
+		_void_cine = true
+		_void_cam0 = camera.offset
+		_void_mid = Node3D.new()
+		add_child(_void_mid)
+		_void_mid.global_position = hero.global_position
+		camera.target = _void_mid
+	elif not on and _void_cine:
+		_void_cine = false
+		camera.offset = _void_cam0
+		camera.target = _cam_focus if _cam_focus != null else hero
+		if _void_mid != null and is_instance_valid(_void_mid):
+			_void_mid.queue_free()
+		_void_mid = null
+	hud.cinematic = _void_cine
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h):
+			h.lowered = _void_cine
+	if not _void_cine:
+		return
+	var w := minf(2.0 * delta, 1.0)
+	camera.offset = camera.offset.lerp(_void_cam0 * VOID_ZOOM, w)
+	var tgt: Vector3 = (_cam_focus if _cam_focus != null and is_instance_valid(_cam_focus) else hero).global_position
+	if boss != null and is_instance_valid(boss):
+		tgt = tgt.lerp(boss.global_position, 0.5)
+	_void_mid.global_position = _void_mid.global_position.lerp(tgt + Vector3(0, 1.0, 0), w)
+
+
+func _void_tick(delta: float) -> void:
+	_void_prompt = false
+	var bst := String(boss.get("state")) if boss != null and is_instance_valid(boss) else ""
+	_void_scene((bst in ["final", "release", "dead"] or (victory and _void_ui == null and not _void_done and GameData.run_reward == "secret_choice")) and _void_ui == null, delta)
+	if bst == "final" and _release_t <= 0.0:
+		boss.dissolve = move_toward(float(boss.dissolve), 0.0, delta * 0.5)
+	if boss == null or not is_instance_valid(boss) or boss.get("state") != "final":
+		_release_t = 0.0
+		if hud != null and hud.get("prompt_fill") != null and float(hud.prompt_fill) >= 0.0:
+			hud.prompt_fill = -1.0
+			hud.prompt = ""
+		return
+	var who = null
+	for h in ([hero, hero2] if hero2 != null else [hero]):
+		if h == null or not is_instance_valid(h) or h.dead:
+			continue
+		var d: Vector3 = h.global_position - boss.global_position
+		d.y = 0.0
+		h.interact_near = d.length() < 3.2
+		if d.length() < 3.2 and who == null:
+			who = h
+		elif d.length() < 3.2 and h._held("interact"):
+			who = h
+	if who == null:
+		_release_t = maxf(_release_t - delta, 0.0)
+		hud.prompt = ""
+		hud.prompt_fill = -1.0
+		return
+	var key := "X" if GameData.input_mode == "pad" else "E"
+	hud.prompt = Story.t(Story.NAMELESS["hold"]) % key
+	_void_prompt = true
+	hud.prompt_glyph = ""
+	hud.prompt_void = true
+	hud.prompt_color = Color(0.92, 0.88, 0.74)
+	var held: bool = who._held("interact") if who == hero or who == hero2 else false
+	_release_t = _release_t + delta if held else maxf(_release_t - delta * 1.5, 0.0)
+	hud.prompt_fill = clampf(_release_t / RELEASE_HOLD, 0.0, 1.0)
+	boss.dissolve = hud.prompt_fill * 0.6   # basılı tuttukça hale ve yılan tozlanmaya başlar
+	if _release_t >= RELEASE_HOLD:
+		_release_t = 0.0
+		hud.prompt = ""
+		hud.prompt_fill = -1.0
+		if Net.is_client():
+			Net.send_hit(boss, 0.0, Vector3.UP, VoidScript.RELEASE_KB, false, false)
+		else:
+			boss.release()
+
+
+## Gölge bırakıldı: ödül yok, denge değişmez. Seçim açılır; oyundan çıkılırsa yeniden girişte seçim yeniden açılır.
+func _void_won(_b) -> void:
+	if victory or ended:
+		return
+	victory = true
+	cleared = true
+	_boss_hurt = true
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h) and h.has_method("finish_combat"):
+			h.finish_combat()
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and not e.dead:
+			e.take_hit(9999.0, Vector3.UP, 0.0, true)
+	GameData.run_reward = "secret_choice"
+	GameData.go_save()
+	# "Demek bırakmak buymuş." bitsin, sonra 1,5 sn sessizlik
+	var guard := 0.0
+	while hud != null and float(hud._say_t) >= 0.0 and guard < 6.0:
+		await get_tree().process_frame
+		guard += get_process_delta_time()
+	await get_tree().create_timer(1.5).timeout
+	if ended:
+		return
+	_void_choice()
+
+
+func _void_choice() -> void:
+	if _void_ui != null and is_instance_valid(_void_ui):
+		return
+	victory = true
+	cleared = true
+	if not Net.is_client():
+		Net.send_story("choice", "void", 0)
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h):
+			h.frozen = true
+	hud.name_scene = true   # HUD'un alt katmanı ve kartlar solar
+	_void_ui = SecretEnd.ChoiceUI.new()
+	_void_ui.coop = hero2 != null and not Net.online()
+	_void_ui.p2 = hero2
+	_void_ui.wait_host = Net.is_client()
+	_void_ui.chosen.connect(func(e: String):
+		if not Net.is_client():
+			Net.send_story("ending", "void", 0 if e == "name" else 1)
+			_void_ending(e))
+	var layer := CanvasLayer.new()
+	layer.layer = 40
+	add_child(layer)
+	layer.add_child(_void_ui)
+
+
+## Seçim yazılır (her iki kayda: çevrim içinde client kendi kaydına yazar), son sahnesi oynar, sonra Yay ya da ev.
+func _void_ending(e: String) -> void:
+	if _void_done:
+		return
+	_void_done = true
+	if _void_ui != null and is_instance_valid(_void_ui):
+		_void_ui.queue_free()
+	Story.choose_ending(e)
+	Ach.unlock("ENDING_NAME" if e == "name" else "ENDING_NAMELESS")
+	GameData.run_reward = ""
+	GameData.go_save()
+	var layer := CanvasLayer.new()
+	layer.layer = 41
+	add_child(layer)
+	var sc = SecretEnd.EndScene.new()
+	sc.ending = e
+	layer.add_child(sc)
+	# Adım 21: son sahnesinin kendi parçası varsa (son_name / son_nameless, yoksa son) o çalar; yoksa bugünkü müzik sürer
+	var sp := _first_music(["son_" + e, "son"])
+	if sp != "":
+		Sfx.play_music(sp, -9.0, 2.5)
+	await sc.finished
+	if ended:
+		return
+	hud.name_scene = false
+	for h in [hero, hero2]:
+		if h != null and is_instance_valid(h) and not h.dead:
+			h.frozen = false
+	if not Net.is_client():
+		_add_door(Vector3(-3.4, 0, -7.5), "sagittarius_gate")
+		_add_door(Vector3(3.4, 0, -7.5), "home")
+
+
+func _void_near(h) -> bool:
+	if zone != "void" or boss == null or not is_instance_valid(boss) or boss.get("state") != "final":
+		return false
+	var d: Vector3 = h.global_position - boss.global_position
+	d.y = 0.0
+	return d.length() < 3.2

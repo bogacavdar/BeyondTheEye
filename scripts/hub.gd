@@ -60,7 +60,7 @@ func _ready() -> void:
 	GameData.apply_settings()
 	GameData.setup_input()
 	Sfx.set_music_volume(GameData.music_volume)
-	Sfx.play_music("res://assets/music/akash_chamber.mp3", -6.0)
+	Sfx.play_music("res://assets/music/siginak.ogg", -9.0)
 	Fx.reset()
 	Fx.world = self
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -76,6 +76,7 @@ func _ready() -> void:
 	_ay_ana(Vector3(-7.6, 0, -7.6))
 	_saturn(Vector3(7.6, 0, -7.6))
 	_constellations()
+	_secret_traces()
 	_sync_achievements()
 	_almanac_lectern(Vector3(-7.6, 0, 7.6))
 
@@ -113,6 +114,27 @@ func _ready() -> void:
 	if GameData.last_run_msg != "":
 		_message(GameData.last_run_msg, 7.0)
 		GameData.last_run_msg = ""
+	_story_intro()
+
+
+## Adım 17: AÇILIŞ. Yeni kayıtta bir kez; oyun bu sırada durur, tuşla geçilir.
+func _story_intro() -> void:
+	var Story = load("res://scripts/story.gd")
+	if not GameData.slot_active or not Story.want_intro() or Net.online():
+		return
+	Story.mark("intro")
+	GameData.go_save()
+	var cl := CanvasLayer.new()
+	cl.layer = 90
+	cl.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(cl)
+	var ov = load("res://scripts/story_intro.gd").new()
+	ov.name = "StoryIntro"
+	cl.add_child(ov)
+	get_tree().paused = true
+	ov.finished.connect(func():
+		get_tree().paused = false
+		cl.queue_free())
 
 
 # ---------------------------------------------------------------- arındırılan takımyıldızlar
@@ -710,7 +732,7 @@ func _build_ui() -> void:
 		hint_txt = "Left stick move   ·   USE interact   ·   II pause"
 	elif Input.get_connected_joypads().size() > 0:
 		hint_txt = "Left stick move   ·   X interact   ·   A dash   ·   Start pause"
-	var hint := UI.label(hint_txt, 16, UI.CREAM, 4)
+	var hint := UI.label(hint_txt, 24 if GameData.is_mobile() else 16, UI.CREAM, 4)   # telefonda ~1,5 kat
 	# OYN-14: tuş satırının arkasında koyu yarı saydam şerit (DALGA/ODA yazılarındaki gibi)
 	var hs := StyleBoxFlat.new()
 	hs.bg_color = Color(0.01, 0.015, 0.05, 0.88)
@@ -1267,3 +1289,93 @@ func _process(delta: float) -> void:
 
 	if Input.is_action_just_pressed("pause") and not pause_ui.visible:
 		pause_ui.open()
+
+
+## Adım 20: gizli finalin kalıcı izleri (yazısız). Akrep ile Yay'ın sütunları arasında, platformun kenarında.
+##  "name": küçük, yanan on üçüncü takımyıldızı ve kapalı altın halka. "nameless": kimin olduğu bilinmeyen, işaretsiz
+##  beyaz bir ışık (fildişi taş kandil). İki son da görüldüyse ikisi birlikte durur.
+func _secret_traces() -> void:
+	var Story = load("res://scripts/story.gd")
+	var VM = load("res://scripts/void_mark.gd")
+	var a := PI + 8.0 * TAU / 12.0
+	var dir := Vector3(cos(a), 0, -sin(a))
+	var side := Vector3(-dir.z, 0, dir.x)
+	if Story.ending_seen("name"):
+		var root := Node3D.new()
+		root.name = "TraceName"
+		root.position = dir * (PLATFORM_R - 1.2) + Vector3(0, 3.4, 0)
+		add_child(root)
+		root.look_at_from_position(root.position, root.position - Vector3(1, 0, 1).normalized(), Vector3.UP)
+		var col := Color(0.98, 0.88, 0.58)
+		var r := 1.0
+		var pts: Array = VM.STARS13
+		for i in pts.size():
+			var p: Vector2 = pts[i]
+			_mesh(_sphere(0.07 if i in [0, 1, 2, 7] else 0.05), Vector3(p.x * r, -p.y * r, 0), _glow(col, 6.0), root)
+		var segs: Array = VM.SEGS13
+		for q in range(0, segs.size(), 2):
+			var p0: Vector2 = pts[segs[q]] * r
+			var p1: Vector2 = pts[segs[q + 1]] * r
+			var m0 := Vector3(p0.x, -p0.y, 0)
+			var m1 := Vector3(p1.x, -p1.y, 0)
+			var c := CylinderMesh.new()
+			c.top_radius = 0.012
+			c.bottom_radius = 0.012
+			c.height = (m1 - m0).length()
+			var mi := _mesh(c, (m0 + m1) * 0.5, _glow(col, 2.0), root)
+			mi.basis = Basis(Vector3(0, 0, 1), atan2(-(m1.x - m0.x), m1.y - m0.y))
+		var t := TorusMesh.new()
+		t.inner_radius = 1.45
+		t.outer_radius = 1.5
+		t.rings = 96
+		var ring := _mesh(t, Vector3.ZERO, _glow(col, 1.6), root)
+		ring.rotation.x = PI * 0.5
+		_light(root.global_position, col, 1.0, 5.0)
+	if Story.ending_seen("nameless"):
+		var root2 := Node3D.new()
+		root2.name = "TraceNameless"
+		root2.position = dir * (PLATFORM_R - 1.0) + side * 1.4
+		add_child(root2)
+		# Adım 20 ikinci düzeltme: küçük fildişi taş kandil geri geldi (kimin olduğu bilinmeyen işaretsiz ışık); alevden
+		# on iki burca çok ince altın teller uzanır, uçlara doğru söner (ışık on ikiye dağıldı). Teller tek ağ; yavaşça nabız atar.
+		var ivory := _mat(Color(0.86, 0.83, 0.72), 0.0, 0.7)
+		_mesh(_cyl(0.32, 0.5, 0.24), Vector3(0, 0.25, 0), ivory, root2)
+		_mesh(_cyl(0.2, 0.08, 0.28), Vector3(0, 0.54, 0), ivory, root2)
+		var flame := _mesh(_sphere(0.12), Vector3(0, 0.75, 0), _glow(Color(1.0, 0.98, 0.92), 6.0), root2)
+		flame.scale = Vector3(0.8, 1.4, 0.8)
+		flame.name = "Point"
+		_light(root2.global_position + Vector3(0, 1.0, 0), Color(1.0, 0.97, 0.9), 0.9, 4.0)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in 12:
+			var ai := PI + (float(i) + 0.5) * TAU / 12.0
+			var gp := Vector3(cos(ai), 0, -sin(ai)) * 8.0 + Vector3(0, 0.05, 0) - root2.position
+			var p0 := Vector3(0, 0.78, 0)
+			var n := 18
+			for j in n:
+				var u0 := float(j) / float(n)
+				var u1 := float(j + 1) / float(n)
+				var q0 := p0.lerp(gp, u0) + Vector3(0, sin(u0 * PI) * 0.45, 0)
+				var q1 := p0.lerp(gp, u1) + Vector3(0, sin(u1 * PI) * 0.45, 0)
+				var sd := (q1 - q0).cross(Vector3.UP).normalized() * 0.009
+				var a0 := pow(1.0 - u0, 1.6)
+				var a1 := pow(1.0 - u1, 1.6)
+				for v in [[q0 - sd, a0], [q0 + sd, a0], [q1 + sd, a1], [q0 - sd, a0], [q1 + sd, a1], [q1 - sd, a1]]:
+					st.set_color(Color(1, 1, 1, float(v[1])))
+					st.add_vertex(v[0])
+		var tm := StandardMaterial3D.new()
+		tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		tm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		tm.vertex_color_use_as_albedo = true
+		tm.albedo_color = Color(1.0, 0.78, 0.36, 0.55)
+		var threads := MeshInstance3D.new()
+		threads.name = "Threads"
+		threads.mesh = st.commit()
+		threads.material_override = tm
+		threads.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root2.add_child(threads)
+		var tw := threads.create_tween().set_loops()
+		tw.tween_property(tm, "albedo_color:a", 0.7, 2.4).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(tm, "albedo_color:a", 0.42, 2.4).set_trans(Tween.TRANS_SINE)

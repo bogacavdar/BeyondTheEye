@@ -5,6 +5,24 @@ extends RefCounted
 
 const UI = preload("res://scripts/ui_style.gd")
 const GameData = preload("res://scripts/game_data.gd")
+const ImpactFx = preload("res://scripts/impact_fx.gd")
+
+
+## Vuruş noktasına en yakın düşman ya da boss (gövde yarıçapı hesaba katılır)
+static func _target_near(world: Node3D, pos: Vector3):
+	var best = null
+	var bd := 3.0
+	for e in world.get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or not (e is Node3D):
+			continue
+		var d: Vector3 = e.global_position - pos
+		d.y = 0.0
+		var r: float = float(e.get("radius")) if e.get("radius") != null else 0.5
+		var k := d.length() - r
+		if k < bd:
+			bd = k
+			best = e
+	return best
 
 static var _star_mat: StandardMaterial3D
 static var _streak_mat: StandardMaterial3D
@@ -35,6 +53,9 @@ static func impact(world: Node3D, pos: Vector3, dir: Vector3, color: Color, big 
 	if world == null or not is_instance_valid(world):
 		return
 	_mats()
+	# Adım 16: vurulan düşmanın/boss'un malzeme parçacığı (en yakın hedef; boss dosyalarına dokunmadan)
+	if ImpactFx.on():
+		ImpactFx.hit(world, _target_near(world, pos), pos, dir, big)
 	var root := Node3D.new()
 	world.add_child(root)
 	root.global_position = pos

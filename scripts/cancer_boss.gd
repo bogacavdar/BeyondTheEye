@@ -19,6 +19,17 @@ const WATER_COL := Color(0.35, 0.85, 1.0)
 var _snaps_left := 0
 var _pearl: MeshInstance3D
 var m_shell: StandardMaterial3D
+## 4. grup: yeni model (art/pipeline/grup4/cancer.py). Eski kodla kurulan model legacy_cancer ile durur.
+const CRAB_MODEL_PATH := "res://assets/models3d/cancer_boss.glb"
+var legacy_cancer := false
+var m_crack: StandardMaterial3D      # incinin çatlakları: 2. evrede gelgit ışığı
+var m_pearl_core: StandardMaterial3D # çatlaktan görünen iç ışık
+var _body_em := Color(0.5, 0.08, 0.06)
+var _body_e0 := 0.3
+var _shell_e0 := 0.2
+var _eye_k := 1.0
+var _crack_k := 0.0
+var _pearl_mat: StandardMaterial3D   # 2. evrede koyulaşır: turkuaz çatlak seçilsin, beyaz patlama olmasın
 
 
 func _init() -> void:
@@ -58,6 +69,14 @@ func _build() -> void:
 	add_child(body_root)
 	vis = Node3D.new()
 	body_root.add_child(vis)
+	if legacy_cancer or not ResourceLoader.exists(CRAB_MODEL_PATH):
+		_build_legacy(pearl)
+	else:
+		_build_model()
+	_build_fx()
+
+
+func _build_legacy(pearl: StandardMaterial3D) -> void:
 	# geniş, yassı kabuk
 	_part(vis, _sph(1.0), Vector3(0, 1.5, 0.2), m_shell, Vector3(2.3, 0.8, 1.8))
 	_part(vis, _sph(0.9), Vector3(0, 1.25, 0.1), m_body, Vector3(2.1, 0.6, 1.6))
@@ -90,6 +109,74 @@ func _build() -> void:
 	arm_l = _claw(-1.0)
 	arm_r = _claw(1.0)
 
+
+## Gelgitin Anası: önü sert turkuaz-sedef zırh (pişmiş doku), arkası yumuşak ve açık renkli (zayıf nokta: arkadan %140),
+## sırtta dolunay gibi katmanlı Ay incisi (_pearl büyür; 2. evrede çatlar, içinden gelgit ışığı görünür), dokulu iri kıskaçlar,
+## eklemli bacaklar, göz sapları ve ağız. Beyaz patlama yok: inci ve gözlerin ışıması kısık.
+func _build_model() -> void:
+	m_body.albedo_color = Color.WHITE
+	m_body.roughness = 0.3
+	m_body.metallic = 0.25
+	m_body.clearcoat_enabled = true
+	m_body.clearcoat = 0.6
+	m_body.clearcoat_roughness = 0.2
+	_body_em = Color(0.15, 0.55, 0.6)
+	_body_e0 = 0.05
+	m_shell.albedo_color = Color.WHITE   # yumuşak arka: açık renkli doku (zayıf nokta)
+	m_shell.roughness = 0.75
+	m_shell.emission = Color(1.0, 0.75, 0.7)
+	_shell_e0 = 0.08
+	m_horn.albedo_color = Color(0.93, 0.9, 0.84)
+	for mm in [m_body, m_shell, m_horn]:
+		mm.rim_enabled = true
+		mm.rim = 0.35
+		mm.rim_tint = 0.4
+	var pearl := _m(Color(0.78, 0.81, 0.88), 0.3, 0.1)
+	pearl.emission_enabled = true
+	pearl.emission = Color(0.7, 0.85, 1.0)
+	pearl.emission_energy_multiplier = 0.12
+	pearl.rim_enabled = true
+	pearl.rim = 0.3
+	_pearl_mat = pearl
+	m_crack = _m(Color(0.75, 0.82, 0.9), 0.3)
+	m_crack.emission_enabled = true
+	m_crack.emission = WATER_COL
+	m_crack.emission_energy_multiplier = 0.0
+	m_pearl_core = _m(Color(0.2, 0.55, 0.7), 0.3)
+	m_pearl_core.emission_enabled = true
+	m_pearl_core.emission = WATER_COL
+	m_pearl_core.emission_energy_multiplier = 0.0
+	m_eye.albedo_color = Color(0.02, 0.12, 0.14)
+	_eye_k = 0.35   # göz sapı uçları okunur, beyaza patlamaz
+	var mouth := _m(Color(0.25, 0.08, 0.1), 0.6)
+	var by_name := {"Shell": m_body, "Soft": m_shell, "Claw": m_horn, "Pearl": pearl, "Crack": m_crack, "Core": m_pearl_core,
+		"Eye": m_eye, "Mouth": mouth}
+	var fig: Node3D = (load(CRAB_MODEL_PATH) as PackedScene).instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if sm is BaseMaterial3D and (sm as BaseMaterial3D).albedo_texture != null:
+				var tx := (sm as BaseMaterial3D).albedo_texture
+				if key == "Shell" and m_body.albedo_texture == null:
+					m_body.albedo_texture = tx
+				if key == "Soft" and m_shell.albedo_texture == null:
+					m_shell.albedo_texture = tx
+				if key == "Claw" and m_horn.albedo_texture == null:
+					m_horn.albedo_texture = tx
+				if key == "Pearl" and pearl.albedo_texture == null:
+					pearl.albedo_texture = tx
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	_pearl = fig.get_node("Pearl")
+
+
+func _build_fx() -> void:
 	mane = CPUParticles3D.new()
 	mane.amount = 24
 	mane.lifetime = 1.6
@@ -544,15 +631,25 @@ func _animate(delta: float) -> void:
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, open, minf(12.0 * delta, 1.0))
 	arm_l.rotation.y = lerpf(arm_l.rotation.y, spread, minf(12.0 * delta, 1.0))
 	arm_r.rotation.y = lerpf(arm_r.rotation.y, -spread, minf(12.0 * delta, 1.0))
-	head.position.y = 1.7 + sin(_t * 3.0) * 0.05
+	if m_crack == null:
+		head.position.y = 1.7 + sin(_t * 3.0) * 0.05
+	else:
+		head.position.y = sin(_t * 3.0) * 0.04
+		# 2. evre: inci çatlar, içindeki gelgit ışığı görünür (kopyada da evreden)
+		_crack_k = move_toward(_crack_k, 1.0 if phase >= 2 else 0.0, delta * 1.2)
+		m_crack.emission_energy_multiplier = 2.2 * _crack_k
+		m_crack.albedo_color = Color(0.75, 0.82, 0.9).lerp(Color(0.2, 0.75, 0.95), _crack_k)
+		m_pearl_core.emission_energy_multiplier = 1.4 * _crack_k
+		_pearl_mat.albedo_color = Color(0.78, 0.81, 0.88).lerp(Color(0.42, 0.5, 0.64), _crack_k)
+		_pearl_mat.emission_energy_multiplier = 0.12 * (1.0 - _crack_k)
 	if state == "act" and atk == "scuttle":
 		vis.rotation.z = sin(_t * 30.0) * 0.06
 	else:
 		vis.rotation.z = lerpf(vis.rotation.z, 0.0, minf(10.0 * delta, 1.0))
-	m_eye.emission_energy_multiplier = glow
-	m_body.emission = Color(0.5, 0.08, 0.06).lerp(Color(1.0, 0.95, 0.9), _flash)
-	m_body.emission_energy_multiplier = 0.3 + _flash * 3.0 + (0.4 if _burn_t > 0.0 else 0.0)
-	m_shell.emission_energy_multiplier = 0.2 + _flash * 2.0
+	m_eye.emission_energy_multiplier = glow * _eye_k if glow <= 5.0 else glow   # boşta kısık, hazırlıkta tam: uyarı okunur
+	m_body.emission = _body_em.lerp(Color(1.0, 0.95, 0.9), _flash)
+	m_body.emission_energy_multiplier = _body_e0 + _flash * 3.0 + (0.4 if _burn_t > 0.0 else 0.0)
+	m_shell.emission_energy_multiplier = _shell_e0 + _flash * 2.0
 
 
 # ---------------------------------------------------------------- GELGİT: kıyıyı su basar (evre 2+)

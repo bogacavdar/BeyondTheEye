@@ -44,6 +44,16 @@ var _global_cd := 1.0
 var _stun_len := 0.0
 var _parried := false
 var _enraged := false
+## İkizler modelleri (art/pipeline/grup2/gemini2.py, 2. tur): aynı yüz, iki zıt beden. Kastor uzun, ince, pelerinli,
+## uzun kılıçlı; Polluks geniş, kısa boyunlu, dev eldivenli. Sırtta birbirini tamamlayan iri yarım güneş diskleri.
+const CASTOR_MODEL := preload("res://assets/models3d/gemini_castor.glb")
+const POLLUX_MODEL := preload("res://assets/models3d/gemini_pollux.glb")
+## true: eski ilkel parçalı ikizler (legacy)
+var legacy_gemini := false
+var _sun_mat: StandardMaterial3D
+var _corona_mat: StandardMaterial3D
+var _kv_mats: Array = []
+var _sword: Node3D
 var _down_t := 0.0
 var _line_len := 8.0
 var _lunge_hit := false
@@ -145,49 +155,10 @@ func _build() -> void:
 	vis = Node3D.new()
 	vis.scale = Vector3.ONE * (1.35 if castor else 1.55)
 	body_root.add_child(vis)
-	# bacaklar
-	for s in [-1.0, 1.0]:
-		_part(vis, _cone(0.13, 0.17, 0.9), Vector3(s * 0.2, 0.45, 0), m_body)
-		_part(vis, _cone(0.15, 0.13, 0.25), Vector3(s * 0.2, 0.12, -0.04), m_armor)
-	# gövde ve zırh
-	_part(vis, _cone(0.28, 0.42, 0.85), Vector3(0, 1.3, 0), m_body)
-	_part(vis, _sph(0.38), Vector3(0, 1.45, -0.08), m_armor, Vector3(1.15, 1.0, 0.65) if castor else Vector3(1.35, 1.05, 0.75))
-	_part(vis, _sph(0.12), Vector3(0, 1.5, -0.32), m_eye)   # göğüsteki yıldız (Kastor ya da Polluks)
-	for s in [-1.0, 1.0]:
-		_part(vis, _sph(0.2), Vector3(s * 0.46, 1.68, 0), m_armor, Vector3(1.2, 0.8, 1.1))
-	var cp := _part(vis, _cone(0.42, 0.2, 1.1), Vector3(0, 1.15, 0.22), cape)
-	cp.rotation.x = 0.12
-	# baş ve miğfer
-	head = Node3D.new()
-	head.position = Vector3(0, 1.98, 0)
-	vis.add_child(head)
-	_part(head, _sph(0.2), Vector3.ZERO, m_armor, Vector3(1.0, 1.1, 1.05))
-	_part(head, _sph(0.04), Vector3(-0.07, 0.0, -0.18), m_eye, Vector3(1.6, 0.6, 1.0))
-	_part(head, _sph(0.04), Vector3(0.07, 0.0, -0.18), m_eye, Vector3(1.6, 0.6, 1.0))
-	if castor:
-		# tüylü miğfer sorgucu
-		for k in 6:
-			_part(head, _sph(0.07), Vector3(0, 0.2 + float(k) * 0.02, 0.12 - float(k) * 0.08), m_glow)
+	if legacy_gemini:
+		_build_legacy(castor, cape)
 	else:
-		# defne tacı
-		for k in 8:
-			var a := TAU * float(k) / 8.0
-			_part(head, _sph(0.05), Vector3(cos(a) * 0.2, 0.12, sin(a) * 0.2), m_glow)
-	arm_l = _arm(-1.0, castor)
-	arm_r = _arm(1.0, castor)
-	if castor:
-		# uzun yıldız kılıcı
-		var sword := Node3D.new()
-		sword.position = Vector3(0, -0.75, 0)
-		arm_r.add_child(sword)
-		var blade := BoxMesh.new()
-		blade.size = Vector3(0.06, 0.03, 1.3)
-		_part(sword, blade, Vector3(0, 0, -0.7), m_glow)
-		_part(sword, _sph(0.07), Vector3.ZERO, m_armor, Vector3(2.2, 0.6, 0.6))
-	else:
-		# boksör eldivenleri
-		for a in [arm_l, arm_r]:
-			_part(a, _sph(0.2), Vector3(0, -0.78, 0), m_glow)
+		_build_model(castor)
 	var l := OmniLight3D.new()
 	l.light_color = col_main
 	l.light_energy = 1.6
@@ -233,6 +204,161 @@ func _build() -> void:
 	down_ring.scale = Vector3(1, 0.1, 1)
 	down_ring.visible = false
 	add_child(down_ring)
+
+
+## Eski ilkel parçalı ikiz (legacy_gemini = true)
+func _build_legacy(castor: bool, cape: StandardMaterial3D) -> void:
+	# bacaklar
+	for s in [-1.0, 1.0]:
+		_part(vis, _cone(0.13, 0.17, 0.9), Vector3(s * 0.2, 0.45, 0), m_body)
+		_part(vis, _cone(0.15, 0.13, 0.25), Vector3(s * 0.2, 0.12, -0.04), m_armor)
+	# gövde ve zırh
+	_part(vis, _cone(0.28, 0.42, 0.85), Vector3(0, 1.3, 0), m_body)
+	_part(vis, _sph(0.38), Vector3(0, 1.45, -0.08), m_armor, Vector3(1.15, 1.0, 0.65) if castor else Vector3(1.35, 1.05, 0.75))
+	_part(vis, _sph(0.12), Vector3(0, 1.5, -0.32), m_eye)   # göğüsteki yıldız (Kastor ya da Polluks)
+	for s in [-1.0, 1.0]:
+		_part(vis, _sph(0.2), Vector3(s * 0.46, 1.68, 0), m_armor, Vector3(1.2, 0.8, 1.1))
+	var cp := _part(vis, _cone(0.42, 0.2, 1.1), Vector3(0, 1.15, 0.22), cape)
+	cp.rotation.x = 0.12
+	# baş ve miğfer
+	head = Node3D.new()
+	head.position = Vector3(0, 1.98, 0)
+	vis.add_child(head)
+	_part(head, _sph(0.2), Vector3.ZERO, m_armor, Vector3(1.0, 1.1, 1.05))
+	_part(head, _sph(0.04), Vector3(-0.07, 0.0, -0.18), m_eye, Vector3(1.6, 0.6, 1.0))
+	_part(head, _sph(0.04), Vector3(0.07, 0.0, -0.18), m_eye, Vector3(1.6, 0.6, 1.0))
+	if castor:
+		# tüylü miğfer sorgucu
+		for k in 6:
+			_part(head, _sph(0.07), Vector3(0, 0.2 + float(k) * 0.02, 0.12 - float(k) * 0.08), m_glow)
+	else:
+		# defne tacı
+		for k in 8:
+			var a := TAU * float(k) / 8.0
+			_part(head, _sph(0.05), Vector3(cos(a) * 0.2, 0.12, sin(a) * 0.2), m_glow)
+	arm_l = _arm(-1.0, castor)
+	arm_r = _arm(1.0, castor)
+	if castor:
+		# uzun yıldız kılıcı
+		var sword := Node3D.new()
+		sword.position = Vector3(0, -0.75, 0)
+		arm_r.add_child(sword)
+		var blade := BoxMesh.new()
+		blade.size = Vector3(0.06, 0.03, 1.3)
+		_part(sword, blade, Vector3(0, 0, -0.7), m_glow)
+		_part(sword, _sph(0.07), Vector3.ZERO, m_armor, Vector3(2.2, 0.6, 0.6))
+	else:
+		# boksör eldivenleri
+		for a in [arm_l, arm_r]:
+			_part(a, _sph(0.2), Vector3(0, -0.78, 0), m_glow)
+
+
+## Ortak model: Kastor mavi zırh ve kılıç + sol yarım güneş; Polluks altın zırh ve yumruklar + sağ yarım güneş.
+## Dokulu gövde m_body'dir: vuruş parlaması ve öfke kırmızısı (850) eskisi gibi gövdede görünür.
+func _build_model(castor: bool) -> void:
+	m_body.albedo_color = Color.WHITE
+	m_body.roughness = 0.45
+	m_body.metallic = 0.35
+	m_body.rim_enabled = true
+	m_body.rim = 0.35
+	m_body.rim_tint = 0.4
+	var under := _m(Color(0.09, 0.09, 0.12), 0.6)
+	var steel := _m(Color(0.86, 0.89, 0.95), 0.2, 0.9)
+	# 3. tur: disk beyaz patlamıyor; altın yüzey ve ışın dişleri okunsun diye ışıma kısık, metal altın
+	_sun_mat = _m(_sun_col(castor), 0.4, 0.35)
+	# 4. grup: dişler arkadan ışık alınca kararmasın (metal az, iki yüz, kenar ışığı); tutulma kararması ayrı kalır
+	_sun_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_sun_mat.rim_enabled = true
+	_sun_mat.rim = 0.5
+	_sun_mat.rim_tint = 0.8
+	_sun_mat.emission_enabled = true
+	_sun_mat.emission = Color(1.0, 0.7, 0.25) if not castor else Color(0.85, 0.75, 0.5)
+	_sun_mat.emission_energy_multiplier = SUN_E
+	_corona_mat = _m(Color(0.85, 0.6, 0.18), 0.3, 0.8)
+	_corona_mat.emission_enabled = true
+	_corona_mat.emission = col_main
+	_corona_mat.emission_energy_multiplier = CORONA_E
+	var trim := _m(Color(0.85, 0.64, 0.24), 0.3, 0.85)
+	var cape_m := _m(Color(0.12, 0.18, 0.45), 0.8)
+	cape_m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_kv_mats = [under, steel, m_armor, cape_m, trim]
+	for mm in _kv_mats:
+		mm.emission_enabled = true
+		mm.emission = Color(1, 1, 1)
+		mm.emission_energy_multiplier = 0.0
+	var by_name := {"TwinSkin": m_body, "Armor": m_armor, "Under": under, "Steel": steel, "Glow": m_glow,
+		"Sun": _sun_mat, "Corona": _corona_mat, "Ember": m_eye, "Cape": cape_m, "Trim": trim}
+	var fig: Node3D = (CASTOR_MODEL if castor else POLLUX_MODEL).instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	fig.position.y = 0.1   # yere düşünce (öne eğik) eskisinden derine girmesin (yalnız görsel)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "TwinSkin" and m_body.albedo_texture == null and sm is BaseMaterial3D:
+				m_body.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	arm_l = fig.get_node("ArmL")
+	arm_r = fig.get_node("ArmR")
+	if arm_r.has_node("Sword"):
+		_sword = arm_r.get_node("Sword")
+		for smi in _sword.find_children("*", "MeshInstance3D", true, false):
+			for si in smi.mesh.get_surface_count():
+				for v in smi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX]:
+					var q: Vector3 = smi.transform * v
+					if q.z < _tip_local.z:
+						_tip_local = q
+					if q.z > _tail_local.z:
+						_tail_local = q
+	arm_l.rotation.z = -0.15
+	arm_r.rotation.z = 0.15
+
+
+const SUN_E := 0.22
+const CORONA_E := 0.3
+
+
+func _sun_col(castor: bool) -> Color:
+	return Color(0.95, 0.68, 0.2) if not castor else Color(0.88, 0.74, 0.42)
+
+
+## Kastor'un kılıcı can çubuğuna (3,6 m) girmesin: doğal duruşta (önde yatay) uç SWORD_CAP'i aşarsa, kılıcın bilekteki
+## açısı birkaç aday arasından ucu en alçakta tutan açıya döner (başın üstünde sırta yatar). Hazırlık kolun kalkışından
+## okunur; yalnız görsel. Ölçüm: work/g3/chk/gemtop4.gd.
+const SWORD_CAP := 3.2
+const CASTOR_ARM_MAX := 1.75   # kılıçlı kol başın üstüne değil, öne-yukarı kalkar: el can çubuğunun altında kalır
+var _tip_local := Vector3.ZERO
+var _tail_local := Vector3.ZERO
+
+
+## Kılıcın iki ucundan yüksekteki; uç kabzadan 0,85 m'den fazla aşağı bakarsa (gövdeye saplanır) aday elenir.
+func _sword_tip_y(a: float) -> float:
+	_sword.rotation.x = a
+	var tip := (_sword.global_transform * _tip_local).y
+	var tail := (_sword.global_transform * _tail_local).y
+	if tip < tail - 0.85:
+		return 99.0
+	return maxf(tip, tail)
+
+
+func _sword_x() -> float:
+	if state == "down":
+		return 1.1
+	var keep := _sword.rotation.x
+	var best := 0.0
+	var hi := _sword_tip_y(0.0)
+	if hi > SWORD_CAP:
+		for i in 17:
+			var a := -2.4 + 0.3 * float(i)
+			var y := _sword_tip_y(a)
+			if y < hi - 0.05:
+				hi = y
+				best = a
+	_sword.rotation.x = keep
+	return best
 
 
 func _arm(side: float, castor: bool) -> Node3D:
@@ -838,17 +964,35 @@ func _animate(delta: float) -> void:
 			lean = 0.3
 			glow = 1.5
 	var sp := minf(16.0 * delta, 1.0)
+	if not legacy_gemini and state == "down":
+		lean = -0.55   # yeni modelde öne, dizlerine düşer: sırttaki iri disk ve pelerin zemine gömülmesin (yalnız görsel)
 	vis.rotation.x = lerpf(vis.rotation.x, lean, sp)
 	if state != "intro":
 		vis.position.y = lerpf(vis.position.y, py + sin(_t * 2.0) * 0.04, sp)
 	arm_l.rotation.x = lerpf(arm_l.rotation.x, ax_l, sp)
 	arm_r.rotation.x = lerpf(arm_r.rotation.x, ax_r, sp)
+	if not legacy_gemini and _sword != null:
+		arm_r.rotation.x = minf(arm_r.rotation.x, CASTOR_ARM_MAX)   # kılıçlı kol başın üstünde can çubuğuna uzanmasın
 	m_eye.emission_energy_multiplier = glow
 	var base_e := col_main * 0.5
 	if _enraged:
 		base_e = Color(1.0, 0.2, 0.15)
 	m_body.emission = base_e.lerp(Color(1, 1, 1), _flash)
 	m_body.emission_energy_multiplier = 0.3 + _flash * 3.0 + (0.8 if _enraged else 0.0)
+	if not legacy_gemini:
+		m_body.emission_energy_multiplier = 0.06 + _flash * 1.8 + (0.8 if _enraged else 0.0)
+		for mm in _kv_mats:
+			mm.emission_energy_multiplier = _flash * 0.9
+		# yere düşen Kastor uzun kılıcını dik tutar (öne eğilince ağız zemine gömülmesin; yalnız görsel)
+		if _sword != null:
+			_sword.rotation.x = lerpf(_sword.rotation.x, _sword_x(), minf(30.0 * delta, 1.0))
+		# 2. evreden tutulma: disk çekirdeği kararır, kenarda taç ışığı (iki oyunculu kopyada evre ctrl ile gelir)
+		var ecl := ctrl != null and is_instance_valid(ctrl) and int(ctrl.phase) >= 2
+		var k := minf(3.0 * delta, 1.0)
+		_sun_mat.albedo_color = _sun_mat.albedo_color.lerp(Color(0.05, 0.04, 0.08) if ecl else _sun_col(who == "castor"), k)
+		_sun_mat.emission_energy_multiplier = lerpf(_sun_mat.emission_energy_multiplier, 0.0 if ecl else SUN_E, k)
+		_corona_mat.emission = _corona_mat.emission.lerp(Color(1.0, 0.55, 0.85) if ecl else col_main, k)
+		_corona_mat.emission_energy_multiplier = lerpf(_corona_mat.emission_energy_multiplier, 2.2 if ecl else CORONA_E, k)
 	hp_mat.set_shader_parameter("fill", clampf(hp / max_hp, 0.0, 1.0))
 	hp_mat.set_shader_parameter("stunned", 1.0 if state == "stun" or down else 0.0)
 

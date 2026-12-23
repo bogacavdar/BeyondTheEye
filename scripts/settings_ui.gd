@@ -37,7 +37,20 @@ func _ready() -> void:
 	_slider(vb, "Master volume", GameData.volume, 1.0, _on_master)
 	_slider(vb, "Music", GameData.music_volume, 1.0, _on_music)
 	_slider(vb, "Effects", GameData.sfx_volume, 1.0, _on_sfx)
-	_slider(vb, "Screen shake", GameData.shake_mult, 1.5, _on_shake)
+	# ekran sarsıntısı: kapalı / az / tam (varsayılan tam = bugünkü güç); eski kayıtta özel değer varsa korunur
+	var sh_row := HBoxContainer.new()
+	sh_row.add_theme_constant_override("separation", 12)
+	vb.add_child(sh_row)
+	sh_row.add_child(UI.label("Screen shake", 18, UI.CREAM))
+	var sh := OptionButton.new()
+	sh.focus_mode = Control.FOCUS_NONE
+	for o in ["Off", "Low", "Full"]:
+		sh.add_item(tr(o))
+	sh.select(0 if GameData.shake_mult <= 0.01 else (1 if GameData.shake_mult < 0.75 else 2))
+	sh.item_selected.connect(func(i: int):
+		_on_shake([0.0, 0.5, 1.0][i])
+		GameData.go_save())
+	sh_row.add_child(sh)
 
 	_mute = _check(vb, "Mute music (M)", GameData.music_muted, _on_mute)
 	var grid := GridContainer.new()

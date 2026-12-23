@@ -67,18 +67,18 @@ const BOONS := [
 ## o gezegenlerden birinin lütuf seçiminde ara sıra karşına çıkar.
 ## Karşıtlık: karşıt gezegenlerin gerilimi; çok güçlü ama bir bedeli var.
 const DUOS := [
-	{"id": "cj_passion", "type": "conj", "planet": "Mars", "planet2": "Venus", "name": "Passion", "desc": "+25% Damage and +3% Life Steal", "mods": {"damage": 25.0, "lifesteal": 3.0}},
-	{"id": "cj_eclipse", "type": "conj", "planet": "Sun", "planet2": "Moon", "name": "Eclipse", "desc": "+15% Critical Chance and +60% Critical Damage", "mods": {"crit_chance": 15.0, "crit_dmg": 60.0}},
-	{"id": "cj_thunder", "type": "conj", "planet": "Jupiter", "planet2": "Mercury", "name": "Thunderbolt", "desc": "Dashing through enemies deals damage, -30% Dash Cooldown, +25% Skill Damage", "mods": {"dash_cdr": 30.0, "skill_dmg": 25.0}, "flags": ["dash_strike"]},
-	{"id": "cj_fortress", "type": "conj", "planet": "Saturn", "planet2": "Venus", "name": "Golden Fortress", "desc": "Begin every chamber with a 40 point shield, +15 Armor", "mods": {"room_shield": 40.0, "armor": 15.0}},
-	{"id": "cj_nova", "type": "conj", "planet": "Sun", "planet2": "Mars", "name": "Supernova", "desc": "+30% Damage and +60% Finisher Damage", "mods": {"damage": 30.0, "finisher_dmg": 60.0}},
-	{"id": "cj_deepdream", "type": "conj", "planet": "Moon", "planet2": "Neptune", "name": "Deep Dream", "desc": "+15% Dodge Chance and regenerate 1.5 health per second", "mods": {"dodge": 15.0, "regen": 1.5}},
-	{"id": "cj_crown", "type": "conj", "planet": "Jupiter", "planet2": "Sun", "name": "Royal Fortune", "desc": "+15% Critical Chance, +50% Stardust, +30 Max Health", "mods": {"crit_chance": 15.0, "dust_gain": 50.0, "max_hp": 30.0}},
-	{"id": "cj_riptide", "type": "conj", "planet": "Mercury", "planet2": "Neptune", "name": "Riptide", "desc": "+25% Move Speed, +40% Dash Distance, -20% Skill Cooldowns", "mods": {"move_speed": 25.0, "dash_dist": 40.0, "haste": 20.0}},
-	{"id": "op_lightshadow", "type": "opp", "planet": "Sun", "planet2": "Saturn", "name": "Light and Shadow", "desc": "+50% Damage, but -30 Max Health", "mods": {"damage": 50.0, "max_hp": -30.0}},
-	{"id": "op_warcalm", "type": "opp", "planet": "Mars", "planet2": "Moon", "name": "War and Calm", "desc": "+40% Attack Speed, but take 15% more damage", "mods": {"atk_speed": 40.0, "dmg_reduction": -15.0}},
-	{"id": "op_mindmight", "type": "opp", "planet": "Jupiter", "planet2": "Saturn", "name": "Hope and Limit", "desc": "+60% Skill Damage, but +40% Dash Cooldown", "mods": {"skill_dmg": 60.0, "dash_cdr": -40.0}},
-	{"id": "op_dreamwake", "type": "opp", "planet": "Neptune", "planet2": "Sun", "name": "Dream and Waking", "desc": "+25% Critical Chance, but -20% Move Speed", "mods": {"crit_chance": 25.0, "move_speed": -20.0}},
+	{"id": "cj_passion", "type": "conj", "planet": "Mars", "planet2": "Venus", "name": "Passion", "desc": "+20% Damage, +3% Life Steal. Killing a burning foe doubles Life Steal for 3 s", "mods": {"damage": 20.0, "lifesteal": 3.0}},
+	{"id": "cj_eclipse", "type": "conj", "planet": "Sun", "planet2": "Moon", "name": "Eclipse", "desc": "+12% Critical Chance, +45% Critical Damage. A crit darkens the foe; a second crit bursts it with light", "mods": {"crit_chance": 12.0, "crit_dmg": 45.0}},
+	{"id": "cj_thunder", "type": "conj", "planet": "Jupiter", "planet2": "Mercury", "name": "Thunderbolt", "desc": "Dashing through enemies deals damage and leaves lightning behind, -25% Dash Cooldown, +20% Skill Damage", "mods": {"dash_cdr": 25.0, "skill_dmg": 20.0}, "flags": ["dash_strike"]},
+	{"id": "cj_fortress", "type": "conj", "planet": "Saturn", "planet2": "Venus", "name": "Golden Fortress", "desc": "Begin every chamber with a 35 point shield, +12 Armor. A breaking shield pushes foes away with a golden ring", "mods": {"room_shield": 35.0, "armor": 12.0}},
+	{"id": "cj_nova", "type": "conj", "planet": "Sun", "planet2": "Mars", "name": "Supernova", "desc": "+25% Damage, +45% Finisher Damage. A foe slain by a finisher explodes", "mods": {"damage": 25.0, "finisher_dmg": 45.0}},
+	{"id": "cj_deepdream", "type": "conj", "planet": "Moon", "planet2": "Neptune", "name": "Deep Dream", "desc": "+12% Dodge Chance, regenerate 1.2 health per second. A dodged attack leaves a dream that holds foes for 1 s", "mods": {"dodge": 12.0, "regen": 1.2}},
+	{"id": "cj_crown", "type": "conj", "planet": "Jupiter", "planet2": "Sun", "name": "Royal Fortune", "desc": "+12% Critical Chance, +50% Stardust, +25 Max Health. Every 10th crit brings down a golden star", "mods": {"crit_chance": 12.0, "dust_gain": 50.0, "max_hp": 25.0}},
+	{"id": "cj_riptide", "type": "conj", "planet": "Mercury", "planet2": "Neptune", "name": "Riptide", "desc": "+20% Move Speed, +35% Dash Distance, -15% Skill Cooldowns. Dashes leave a current that drags foes aside", "mods": {"move_speed": 20.0, "dash_dist": 35.0, "haste": 15.0}},
+	{"id": "op_lightshadow", "type": "opp", "planet": "Sun", "planet2": "Saturn", "name": "Light and Shadow", "desc": "+40% Damage, but -30 Max Health. Your shadow repeats your hits weakly, stronger as your health drops", "mods": {"damage": 40.0, "max_hp": -30.0}},
+	{"id": "op_warcalm", "type": "opp", "planet": "Mars", "planet2": "Moon", "name": "War and Calm", "desc": "+30% Attack Speed, but take 15% more damage. After 3 s without a hit, your first hit is heavy and your strikes speed up", "mods": {"atk_speed": 30.0, "dmg_reduction": -15.0}},
+	{"id": "op_mindmight", "type": "opp", "planet": "Jupiter", "planet2": "Saturn", "name": "Hope and Limit", "desc": "+45% Skill Damage, but +40% Dash Cooldown. The third of three skills in a row grows bigger", "mods": {"skill_dmg": 45.0, "dash_cdr": -40.0}},
+	{"id": "op_dreamwake", "type": "opp", "planet": "Neptune", "planet2": "Sun", "name": "Dream and Waking", "desc": "+12% Critical Chance, but -20% Move Speed. Standing still fills up to +15% more; moving empties it", "mods": {"crit_chance": 12.0, "move_speed": -20.0}},
 ]
 
 

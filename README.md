@@ -2,14 +2,18 @@
 
 Astroloji temalı, Hades tarzı bir aksiyon roguelite. Godot 4.7.2 ile yapılıyor (Steam / PC hedefli).
 
-**Windows için indir (kurulum yok):** https://github.com/bogacavdar/BeyondTheEye/releases/download/son-surum/BeyondTheEye-Windows.zip
+**Windows için indir (kurulum yok):** https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye-Windows.zip
 
-**Android için indir (APK):** https://github.com/bogacavdar/BeyondTheEye/releases/download/son-surum/BeyondTheEye.apk
+**Android için indir (APK):** https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye.apk
 (Telefonda APK'yı aç; "bilinmeyen kaynaklardan yükleme" iznini ver.)
+
+**Fragman:** https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye_Fragman_TR.mp4
+
+Güncel sürüm: **0.17 test sürümü** (23 Aralık 2026).
 
 ## Windows’ta başlangıç
 
-ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix12.exe** dosyasını aç. Kurulum gerekmez. Fix12 ile Yolcu’nun yürüyüşü, koşusu, saldırıları, atılması, savuşturması ve düşüşü yenilendi. Çift çizgi gördüğünde Shift ile savuştur. Kesikli çizgi ve oklar gördüğünde Boşluk ile atıl. Önceki savaş ve menü düzeltmeleri ile güncel kontrol rehberini içerir.
+ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.17.exe** dosyasını aç. Kurulum gerekmez. Windows "bilinmeyen yayıncı" uyarısı verirse Ek bilgi > Yine de çalıştır seçeneğini kullan.
 
 **Altın uyarı gördüğünde** darbe gelmeden hemen önce Shift ile savuştur. **Kızıl uyarıda** Boşluk ile atıl. Koşmaya devam etmek için hareket ederken Boşluk tuşunu basılı tut.
 
@@ -71,7 +75,13 @@ Balık’ı yendikten sonra Gözlemevi’ne dönebilir veya yeni döngüye geçe
 Projeyi Godot 4.7.2 ile açın (`project.godot`). Ana sahne: `scenes/main.tscn`.
 `main` dalına her gönderimde GitHub Actions oyunu Web için derleyip GitHub Pages'e yayınlar.
 
-Ses kaynakları ve lisansları: `audio/KAYNAKLAR.txt` (hepsi CC0).
+Ses ve müzik kaynakları, lisansları: `audio/KAYNAKLAR.txt`.
+
+| Klasör | İçerik |
+|---|---|
+| `docs/` | Tasarım, hikâye ve metin belgeleri |
+| `belgeler/` | Boss, arena, düşman ve müzik dökümleri |
+| `Gorseller/` | Karakter, boss, arena ve silah görüntüleri |
 
 
 ## Geliştirme

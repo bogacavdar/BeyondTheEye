@@ -40,7 +40,7 @@ func _t(s: String) -> String:
     return super._t(s)
 
 func _ready() -> void:
-    add_child(preload("res://scripts/cues.gd").new())
+    add_child((preload("res://scripts/cues_legacy.gd") if GameData.legacy_cues else preload("res://scripts/cues.gd")).new())
     super._ready()
     get_tree().root.child_entered_tree.connect(_lesson_notice)
 

@@ -3,8 +3,8 @@
 // kenarda aşınmış toprak yol, ortada çimene işlenmiş ♉ (daire + hilal) motifi.
 shader_type spatial;
 
-uniform vec3 grass_dark : source_color = vec3(0.13, 0.28, 0.07);
-uniform vec3 grass_light : source_color = vec3(0.36, 0.55, 0.16);
+uniform vec3 grass_dark : source_color = vec3(0.16, 0.29, 0.14);
+uniform vec3 grass_light : source_color = vec3(0.25, 0.42, 0.2);
 uniform vec3 dirt : source_color = vec3(0.4, 0.3, 0.18);
 uniform float arena_r = 11.0;
 
@@ -34,15 +34,15 @@ void fragment() {
 	vec3 c = mix(grass_dark, grass_light, smoothstep(0.3, 0.75, n));
 	// ince çimen ışıltısı: küçük, yuvarlak lekeler
 	float tuft = noise(q * 9.0) * 0.6 + noise(p * 17.0 + 3.0) * 0.4;
-	c *= 0.9 + (tuft - 0.5) * 0.25;
+	c *= 0.9 + (tuft - 0.5) * 0.12;
 	// çiçekler: hücre başına küçük bir nokta
 	vec2 cell = floor(p * 1.6);
 	vec2 f = fract(p * 1.6) - 0.5;
 	float h = hash(cell);
 	vec2 o = vec2(hash(cell + 3.1), hash(cell + 7.7)) - 0.5;
 	float dot_ = 1.0 - smoothstep(0.05, 0.09, length(f - o * 0.6));
-	vec3 flower = h < 0.5 ? vec3(1.0, 0.55, 0.72) : vec3(1.0, 0.97, 0.85);
-	float show = step(0.62, h) * dot_;
+	vec3 flower = h < 0.5 ? vec3(0.78, 0.5, 0.58) : vec3(0.78, 0.77, 0.66);
+	float show = step(0.74, h) * dot_;
 	// kenarda aşınmış toprak halka yol
 	float path = 1.0 - smoothstep(0.5, 1.2, abs(r - (arena_r - 1.4)) + (noise(p * 2.0) - 0.5) * 0.6);
 	c = mix(c, dirt * (0.85 + n * 0.3), path * 0.85);
@@ -55,5 +55,5 @@ void fragment() {
 	c = mix(c, vec3(0.75, 0.85, 0.35), glyph * 0.45);
 	ALBEDO = mix(c, flower, show);
 	ROUGHNESS = 0.9;
-	EMISSION = flower * show * 0.25 + vec3(0.6, 0.8, 0.25) * glyph * 0.12;
+	EMISSION = flower * show * 0.05 + vec3(0.6, 0.8, 0.25) * glyph * 0.12;
 }

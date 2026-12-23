@@ -19,6 +19,16 @@ const STONE := Color(0.75, 0.8, 0.85)
 var _left := 0
 var m_slate: StandardMaterial3D
 var m_ice: StandardMaterial3D
+## Dağın Yaşlısı modeli (art/pipeline/grup2/capricorn3.py, 3. tur yüz; gövde 2. tur): tek kütle kaslı keçi ön gövde, dağ keçisi başı ve sakalı,
+## geriye ve dışa kıvrılan buzul boynuzlar, dört eklemli deniz kuyruğu.
+const GOAT_MODEL := preload("res://assets/models3d/capricorn_boss.glb")
+const FLASH := Color(1.0, 0.95, 0.85)
+## true: eski ilkel parçalı Oğlak (legacy)
+var legacy_capricorn := false
+var _kv_mats: Array = []
+var _tail: Array = []
+var _horn_tip: Node3D
+var _crystal: Node3D
 var _frost_t := 0.0
 var _still := 0.0
 var _frost_tick := 0.0
@@ -58,6 +68,45 @@ func _build() -> void:
 	vis = Node3D.new()
 	body_root.add_child(vis)
 	vis.scale = Vector3.ONE * 0.9
+	if legacy_capricorn:
+		_build_legacy(scale_m)
+	else:
+		_build_model()
+	mane = CPUParticles3D.new()
+	mane.amount = 30
+	mane.lifetime = 2.0
+	var em := SphereMesh.new()
+	em.radius = 0.05
+	em.height = 0.1
+	mane.mesh = em
+	mane.material_override = Fx.emissive(Color(0.9, 0.95, 1.0), 2.0)
+	mane.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	mane.emission_sphere_radius = 1.5
+	mane.gravity = Vector3(0, -0.8, 0)
+	mane.position = Vector3(0, 3.0, 0)
+	vis.add_child(mane)
+	var l := OmniLight3D.new()
+	l.light_color = ICE
+	l.light_energy = 1.6 if legacy_capricorn else 0.8   # 4. grup: boynuzların hemen üstündeki buz ışığı onları beyaza patlatıyordu
+	l.omni_range = 7.0
+	l.position = Vector3(0, 4.0, -1.0)
+	vis.add_child(l)
+	tele = MeshInstance3D.new()
+	tele_mat = StandardMaterial3D.new()
+	tele_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tele_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	tele_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	tele_mat.vertex_color_use_as_albedo = true
+	tele.material_override = tele_mat
+	tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tele.visible = false
+	add_child(tele)
+	tele.top_level = true
+
+
+## Eski ilkel parçalı Oğlak (legacy_capricorn = true)
+func _build_legacy(scale_m: StandardMaterial3D) -> void:
 	# keçi ön gövde
 	_part(vis, _sph(0.9), Vector3(0, 2.0, -0.4), m_slate, Vector3(1.0, 0.9, 1.2))
 	for s in [-1.0, 1.0]:
@@ -83,37 +132,72 @@ func _build() -> void:
 	arm_r = Node3D.new()
 	head.add_child(arm_l)
 	head.add_child(arm_r)
-	mane = CPUParticles3D.new()
-	mane.amount = 30
-	mane.lifetime = 2.0
-	var em := SphereMesh.new()
-	em.radius = 0.05
-	em.height = 0.1
-	mane.mesh = em
-	mane.material_override = Fx.emissive(Color(0.9, 0.95, 1.0), 2.0)
-	mane.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-	mane.emission_sphere_radius = 1.5
-	mane.gravity = Vector3(0, -0.8, 0)
-	mane.position = Vector3(0, 3.0, 0)
-	vis.add_child(mane)
-	var l := OmniLight3D.new()
-	l.light_color = ICE
-	l.light_energy = 1.6
-	l.omni_range = 7.0
-	l.position = Vector3(0, 4.0, -1.0)
-	vis.add_child(l)
-	tele = MeshInstance3D.new()
-	tele_mat = StandardMaterial3D.new()
-	tele_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	tele_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	tele_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	tele_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	tele_mat.vertex_color_use_as_albedo = true
-	tele.material_override = tele_mat
-	tele.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	tele.visible = false
-	add_child(tele)
-	tele.top_level = true
+
+
+## Dağın Yaşlısı: arduvaz keçi, beyaz sakal; buzul boynuzlar (2. evrede uçları kırılır, mavi kristal); pullu kuyruk.
+## Buz çemberi camgöbeğidir; boynuzlar kar beyazı ve kaya grisi, kristal koyu safir: renkler karışmaz.
+func _build_model() -> void:
+	# koyu arduvaz kürk: buz zeminden koyulukla ayrılır
+	m_slate.albedo_color = Color(0.09, 0.1, 0.12)
+	m_slate.roughness = 0.85
+	m_slate.emission = Color(0.35, 0.5, 0.6)
+	var fur_l := _m(Color(0.3, 0.31, 0.33), 0.85)
+	var beard := _m(Color(0.93, 0.93, 0.92), 0.8)
+	var snow := _m(Color(0.52, 0.57, 0.63), 0.75)
+	snow.metallic_specular = 0.25   # 4. grup: boynuz beyaza patlamasın (eskisi 0.8/0.88/0.94, pürüz 0.45)
+	var rock := _m(Color(0.3, 0.34, 0.4), 0.8)
+	var scales := _m(Color(0.13, 0.5, 0.54), 0.3, 0.5)
+	var scale_dk := _m(Color(0.07, 0.29, 0.34), 0.35, 0.5)
+	var belly := _m(Color(0.78, 0.84, 0.78), 0.6)
+	var fin := _m(Color(0.55, 0.8, 0.78), 0.4)
+	fin.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var hoof := _m(Color(0.15, 0.15, 0.18), 0.5)
+	var crystal := _m(Color(0.12, 0.25, 0.95), 0.1)
+	crystal.emission_enabled = true
+	crystal.emission = Color(0.2, 0.35, 1.0)
+	crystal.emission_energy_multiplier = 3.0   # 2. evrede kırık uçtaki kristal parlak arenada seçilsin
+	# 3. tur yüzü: boyalı kürk dokusu (GLB'deki goatface) ve koyu burun / ağız
+	var face := _m(Color.WHITE, 0.9)
+	var nose := _m(Color(0.07, 0.07, 0.08), 0.45)
+	_kv_mats = [fur_l, beard, snow, rock, scales, scale_dk, belly, fin, face]
+	for mm in [m_slate] + _kv_mats:
+		mm.rim_enabled = true
+		mm.rim = 0.12 if (mm == m_slate or mm == fur_l or mm == face or mm == snow) else 0.3   # kürkte kenar ışığı az: buz arenasında koyu kalsın
+		mm.rim_tint = 0.3
+	for mm in _kv_mats:
+		mm.emission_enabled = true
+		mm.emission = FLASH
+		mm.emission_energy_multiplier = 0.0
+	var by_name := {"Fur": m_slate, "FurLight": fur_l, "Beard": beard, "Snow": snow, "Rock": rock, "Crystal": crystal, "Scales": scales,
+		"ScaleDark": scale_dk, "Belly": belly, "Fin": fin, "Hoof": hoof, "Ember": m_eye, "FaceFur": face, "Nose": nose}
+	var fig: Node3D = GOAT_MODEL.instantiate()
+	fig.name = "Figure"
+	vis.add_child(fig)
+	fig.position.y = 0.15   # eğilince uzun kuyruk eski modelden derine girmesin (yalnız görsel)
+	for mi in fig.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var sm: Material = mi.mesh.surface_get_material(i)
+			var key := sm.resource_name if sm != null else ""
+			if key == "FaceFur" and face.albedo_texture == null and sm is BaseMaterial3D:
+				face.albedo_texture = (sm as BaseMaterial3D).albedo_texture
+			if by_name.has(key):
+				mi.set_surface_override_material(i, by_name[key])
+	head = fig.get_node("Head")
+	_horn_tip = head.get_node("HornTip")
+	_crystal = head.get_node("Crystal")
+	_crystal.visible = false
+	arm_l = Node3D.new()   # eski modeldeki gibi boş kol düğümleri (Oğlak'ın kolu yok)
+	arm_r = Node3D.new()
+	head.add_child(arm_l)
+	head.add_child(arm_r)
+	var t: Node3D = fig.get_node("Tail1")
+	while t != null:
+		_tail.append(t)
+		var nx: Node3D = null
+		for c in t.get_children():
+			if String(c.name).begins_with("Tail") and not String(c.name).ends_with("Mesh"):
+				nx = c
+		t = nx
 
 
 func _place_tele() -> void:
@@ -395,3 +479,21 @@ func _animate(delta: float) -> void:
 	head.rotation.x = lerpf(head.rotation.x, head_x, minf(10.0 * delta, 1.0))
 	m_eye.emission_energy_multiplier = glow
 	m_slate.emission_energy_multiplier = 0.15 + _flash * 3.0
+	if not legacy_capricorn:
+		m_slate.emission_energy_multiplier = _flash * 1.8
+		for mm in _kv_mats:
+			mm.emission_energy_multiplier = _flash * 0.9
+		# 2. evreden boynuz uçları kırık, içindeki mavi kristal görünür (iki oyunculu kopyada evre set ile gelir)
+		if _crystal.visible != (phase >= 2):
+			_crystal.visible = phase >= 2
+			_horn_tip.visible = phase < 2
+		# kuyruk dalgası: yalnız görünüş. Son evrede ve gelgitte (tide) dalgayı kuyruk yapar, daha geniş savrulur.
+		var amp := 0.1
+		if phase >= 3:
+			amp = 0.22
+		if atk == "tide" and (state == "windup" or state == "act"):
+			amp = 0.45
+		for i in _tail.size():
+			var tn: Node3D = _tail[i]
+			tn.rotation.y = lerpf(tn.rotation.y, amp * sin(_t * 2.4 - float(i) * 0.9), minf(8.0 * delta, 1.0))
+			tn.rotation.x = lerpf(tn.rotation.x, amp * 0.15 * sin(_t * 1.7 - float(i) * 0.7), minf(8.0 * delta, 1.0))
