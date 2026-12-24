@@ -1,10 +1,11 @@
 # Proje durumu
 
-Güncellendi: 23 Aralık 2026. Ayrıntılı eski kayıt (Fix12 ve adım 11–20): [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md).
+Güncellendi: 24 Aralık 2026. Güncel sürüm **0.17** (23 Aralık 2026). Ayrıntılı eski kayıt (Fix12 ve adım 11–20): [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md).
 
 ## Genel
 
 - Ana proje bu klasördeki Godot 4.7.2 projesidir. Fix13 klasöründe `.git` yok; GitHub'a gönderim ve paketleme ana oturumda yapılır.
+- 0.17 yayında: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
 - [Yol haritası](ROADMAP.md): 11–21. adımlar tamamlandı. Sırada 22. adım, gerçek oyuncu testleri ve optimizasyon.
 - Hızlı kontrol `./tools/Verify.ps1`, kapsamlı kontrol `./tools/Verify.ps1 -Full`, Windows paketi `./tools/Export-Windows.ps1`.
 - Testler doğrulama profillerinde ve kayıt yuvası 3'te çalışır; oyuncunun kaydına dokunmaz. `scripts/aries_boss.gd` değişmez (sha1 `05708498…6bb98`).
@@ -22,10 +23,27 @@ Güncellendi: 23 Aralık 2026. Ayrıntılı eski kayıt (Fix12 ve adım 11–20)
 - `work/s21/chk/muzik.gd` hata=0 (12 boss, 12 bölge, boşluk, dinlenme, gizli odalar, iki son, eski adlar yok); `work/s21/chk/sesler.gd` hata=0 (60 ses dosyadan yükleniyor, tetikleniyor, ses sınırı tutuyor). 60 sesin hepsi testlerin oyun akışında en az bir kez çaldı.
 - Duman testi (`tests/scene_smoke.tscn`): main, hub, room, tutorial "SMOKE OK"; tek uyarı room çıkışındaki ObjectDB sızıntısı (test düzeneği). `scripts/aries_boss.gd` değişmedi.
 
+## Son puanlar (Astra, 10 üzerinden)
+
+| Alan | Puan |
+| --- | --- |
+| Normal düşmanlar (oyun içi) | 8,7 |
+| Savaş hissi | vuruş ve ölüm 7,8; işaretler ve pozlar 8,3 |
+| Hikâye sunumu | 7,9 |
+| Arenalar | 7,6 |
+| Gizli final | 7,6 |
+| Gizli odalar ve olaylar | 7,5 |
+| Boss'lar | 7,4 |
+| Silah evrimleri ve gök birleşimleri | 7,1 |
+
+Puanlar durağan görüntülerden ve kısa çekimlerden verildi; oyunun oynanışını ölçmez. Taban 7, hedef 9.
+
 ## Açık işler
 
+- 22. adım: 0.17 ekranda, telefonda ve tarayıcıda baştan sona oynanmadı; yalnız otomatik testlerden geçti. Oyuncu geri bildirimi, kalabalık oda ve telefon performansı ölçümü bekliyor.
+- 7 altı kalan evrim ve birleşimler: Işık ve Gölge 4,9; Tutku 5,1; Gül Oku 5,2; Savaş ve Sükûn 5,3; Gece Yarısı sureti 5,8; Kor Yörünge, Nişancı, Derin Rüya 5,9; Gök Gürültüsü 6,0. Rapor `Fix13/work/s19/ASTRA_ADIM19_son.md`.
+- Steam: iki gizli başarımın "Hidden" işareti ve simgeleri Boğaç'ta.
 - Seslerin kulakla değerlendirmesi Boğaç'ta (tını, seviye, boss uyarılarıyla karışma); sesler yalnız ölçümle denetlendi.
-- Sürüm etiketi: ana menü `v0.5 · early prototype`, Android ön ayarı `0.6`/kod 1 yazıyor; paketleme sırasında güncellenmeli.
 - Ölçümde hedefler sabit tutulduğu için Kara Dolunay'ın çekişi ve Gül Oku'nun yavaşlatması hasar tablosunda görünmez.
 - `odalar` testindeki `ruzgar` ve `tutulma` kontrolleri ara sıra düşüyor (eski kodda da); test kararlılığı ayrı iş.
 - Çevrim içi oyun, web ve telefon performansı bu adımlarda yeniden ölçülmedi.
