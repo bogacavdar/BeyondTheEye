@@ -55,7 +55,7 @@ static func button(text: String, size := 24, accent := GOLD) -> Button:
 	b.add_theme_color_override("font_color", accent)
 	b.add_theme_color_override("font_hover_color", CREAM)
 	b.add_theme_color_override("font_pressed_color", Color(1, 1, 1))
-	b.add_theme_color_override("font_disabled_color", Color(0.4, 0.4, 0.5))
+	b.add_theme_color_override("font_disabled_color", Color(0.66, 0.66, 0.76))
 	b.add_theme_stylebox_override("normal", box(Color(NAVY.r, NAVY.g, NAVY.b, 0.82), Color(accent.r, accent.g, accent.b, 0.75), 1))
 	b.add_theme_stylebox_override("hover", box(Color(0.12, 0.17, 0.42, 0.95), accent, 2))
 	b.add_theme_stylebox_override("pressed", box(Color(0.2, 0.22, 0.45, 0.95), CREAM, 2))

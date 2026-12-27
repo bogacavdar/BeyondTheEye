@@ -444,7 +444,7 @@ func _draw_wheel() -> void:
 	# merkez
 	draw_circle(c, r_in - 14.0, Color(0.04, 0.06, 0.17, 0.95))
 	var all := BC.all_progress(GameData.chart)
-	_text(tr("BIRTH CHART"), c + Vector2(0, -34), 30, gold)
+	_text(tr("BIRTH CHART"), c + Vector2(0, -34), 20, gold)
 	draw_line(c + Vector2(-90, -20), c + Vector2(90, -20), _alpha(gold, 0.6), 1.0)
 	_text(tr("%d stardust") % GameData.stardust, c + Vector2(0, 12), 22, UI.CREAM)
 	_text(tr("%d / %d stars lit") % [all.x, all.y], c + Vector2(0, 46), 19, UI.CREAM)

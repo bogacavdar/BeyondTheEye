@@ -9,6 +9,7 @@ func _on_boss_killed(_b) -> void:
     child_entered_tree.connect(_cancel_hostile_effect)
     for effect in get_children():
         _cancel_hostile_effect(effect)
+    _log_end("gecti")
     super._on_boss_killed(_b)
 
 func _spawn_enemy(pos: Vector3, kind: String) -> void:
@@ -61,7 +62,86 @@ func _physics_process(delta: float) -> void:
                 _hold_attack(boss)
             if hud._card_t < 0.0 and not hero.frozen and (not is_instance_valid(hero2) or not hero2.frozen):
                 _waiting_for_intro = false
+    _soft_flash()
+    _hold_minions(delta)
     super._physics_process(delta)
+
+# A hit still flashes for one frame. After that the glow stays low, so repeated
+# hits do not turn the whole body white and hide the warnings around it.
+const FLASH_CAP := 0.35
+
+func _soft_flash() -> void:
+    for foe in get_tree().get_nodes_in_group("enemies"):
+        if "_flash" in foe and foe._flash > FLASH_CAP:
+            foe._flash = FLASH_CAP
+    if is_instance_valid(boss) and "_flash" in boss and boss._flash > FLASH_CAP:
+        boss._flash = FLASH_CAP
+
+# ROOM LOG: one line per finished chamber in user://oda_kaydi.jsonl. It stays on
+# the player's computer; testers may send it by hand.
+const LOG_PATH := "user://oda_kaydi.jsonl"
+const LOG_MAX := 1000000
+var _log := {"hasar": 0, "savusturma": 0, "kacis": 0}
+var _log_t0 := 0
+var _log_hp := 0.0
+var _logged := false
+
+func _log_start() -> void:
+    if not is_instance_valid(hero):
+        return
+    _log_t0 = Time.get_ticks_msec()
+    _log_hp = hero.hp
+    hero.hurt.connect(func(): _log["hasar"] += 1)
+    hero.parried.connect(func(): _log["savusturma"] += 1)
+    hero.dodged.connect(func(_p): _log["kacis"] += 1)
+
+func _log_end(result: String) -> void:
+    if _logged or is_rest or is_hidden or not is_instance_valid(hero):
+        return
+    _logged = true
+    var row := {"bolge": zone, "oda": local_i + 1, "sonuc": result, "silah": GameData.chosen_weapon,
+        "sn": snappedf((Time.get_ticks_msec() - _log_t0) / 1000.0, 0.1), "can_giris": roundi(_log_hp), "can_cikis": roundi(hero.hp)}
+    row.merge(_log)
+    var old := FileAccess.file_exists(LOG_PATH)
+    var file := FileAccess.open(LOG_PATH, FileAccess.READ_WRITE if old else FileAccess.WRITE)
+    if file == null or file.get_length() > LOG_MAX:
+        return
+    file.seek_end()
+    file.store_line(JSON.stringify(row))
+
+func _on_cleared() -> void:
+    _log_end("gecti")
+    super._on_cleared()
+
+func _on_hero_died() -> void:
+    _log_end("oldu")
+    super._on_hero_died()
+
+# While a boss teaches its own mechanic, summons finish the current attack but
+# do not start another one.
+const MECHANIC_HOLD := 4.0
+var _mechanic_t := 0.0
+
+func _on_boss_hint(_title: String, _line: String) -> void:
+    _mechanic_t = MECHANIC_HOLD
+
+func _hold_minions(delta: float) -> void:
+    if not is_boss or victory or not is_instance_valid(boss):
+        return
+    if boss.has_signal("hint") and not boss.hint.is_connected(_on_boss_hint):
+        boss.hint.connect(_on_boss_hint)
+    _mechanic_t = maxf(_mechanic_t - delta, 0.0)
+    if _mechanic_t <= 0.0:
+        for effect in get_children():
+            if (effect is LeoScript.Zenith or effect is CancerScript.Flood
+                or effect is CancerScript.Whirlpool or effect is TaurusScript.Stampede):
+                _mechanic_t = 0.05
+                break
+    if _mechanic_t <= 0.0:
+        return
+    for foe in get_tree().get_nodes_in_group("enemies"):
+        if foe != boss and foe is EnemyScript and is_ancestor_of(foe):
+            _hold_attack(foe)
 
 func _hold_attack(actor, stagger := 0.0) -> void:
     if is_instance_valid(actor):
@@ -85,3 +165,4 @@ func _finale() -> void:
 func _ready() -> void:
     add_child((preload("res://scripts/cues_legacy.gd") if GameData.legacy_cues else preload("res://scripts/cues.gd")).new())
     super._ready()
+    _log_start()

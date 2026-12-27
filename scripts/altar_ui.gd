@@ -61,7 +61,7 @@ func refresh() -> void:
 		var sk: Array = []
 		for s in w["skills"]:
 			sk.append(tr(String(s)))
-		var b := UI.button("%s\n%s   —   %s\n%s" % [tr(id), tr(String(w["style"])), status, "  ·  ".join(sk)], 18, w["color"] if open else UI.GOLD_DIM)
+		var b := UI.button("%s\n%s   —   %s\n%s" % [tr(id), tr(String(w["style"])), status, "  ·  ".join(sk)], 18, w["color"] if open else Color(0.86, 0.79, 0.58))
 		b.custom_minimum_size = Vector2(820, 100)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if chosen:

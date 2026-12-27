@@ -8,3 +8,5 @@
 - Görsel kontrolü görünümü etkileyen değişikliklerde yap. Her adımda video ve paket üretme.
 - Durum dosyasını kısa tut. Tamamlanan adımı, testleri ve açık işleri güncelle.
 - Numaralı işlerden önce ROADMAP.md dosyasını oku. Adım bitince durumu güncelle ve kalan maddeleri koru.
+- Astra önerileri körü körüne uygulanmaz. Kural, hükümler ve test önlemleri: docs/ASTRA_DEGERLENDIRME.md. Doğru: sormadan yap. Kısmen doğru: mantıklıysa yap. Yanlış: yapma, nedenini Astra'ya açıkla.
+- Oyunu değerlendiren (Astra dahil) karede görmediği şeye "yok" demez, "göremedim" yazar; bulguyu "karede görüldü", "istatistikten çıktı" ya da "tahmin" diye etiketler.

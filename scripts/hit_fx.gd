@@ -65,7 +65,7 @@ static func impact(world: Node3D, pos: Vector3, dir: Vector3, color: Color, big 
 	q.size = Vector2(1.0, 1.0)
 	star.mesh = q
 	var sm := _star_mat.duplicate() as StandardMaterial3D
-	sm.albedo_color = Color(lerp(1.0, color.r, 0.4), lerp(1.0, color.g, 0.4), lerp(1.0, color.b, 0.4), 1.0)
+	sm.albedo_color = Color(lerp(1.0, color.r, 0.7), lerp(1.0, color.g, 0.7), lerp(1.0, color.b, 0.7), 0.7)
 	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	sm.albedo_texture = _star_texture()
 	star.material_override = sm
@@ -94,7 +94,7 @@ static func impact(world: Node3D, pos: Vector3, dir: Vector3, color: Color, big 
 		st.tween_property(sk, "scale", Vector3(0.2, 0.2, 0.1), 0.16).set_ease(Tween.EASE_IN)
 	var l := OmniLight3D.new()
 	l.light_color = color
-	l.light_energy = 3.0 if not big else 6.0
+	l.light_energy = 1.4 if not big else 2.6   # açık renkli gövdeyi beyaza patlatmasın
 	l.omni_range = 3.0 if not big else 5.0
 	root.add_child(l)
 	var lt := l.create_tween()
@@ -104,9 +104,57 @@ static func impact(world: Node3D, pos: Vector3, dir: Vector3, color: Color, big 
 	end.tween_callback(root.queue_free)
 
 
+## Aynı hedefe art arda gelen vuruşlar tek sayıda toplanır (üst üste binen sayılar okunmuyordu)
+const MERGE_MS := 380
+const MERGE_MAX_MS := 1000
+static var _live: Array = []   # [etiket, konum, toplam, ilk an, son an, canlandırma, kritik]
+
+
+static func _merge(world: Node3D, pos: Vector3, value: float, crit: bool, col: Color) -> bool:
+	var now := Time.get_ticks_msec()
+	for i in range(_live.size() - 1, -1, -1):
+		var r: Array = _live[i]
+		if not is_instance_valid(r[0]) or now - int(r[4]) > MERGE_MS or now - int(r[3]) > MERGE_MAX_MS:
+			_live.remove_at(i)
+			continue
+		if r[0].get_parent() != world or (r[1] as Vector3).distance_to(pos) > 1.0:
+			continue
+		r[1] = pos
+		r[2] = float(r[2]) + value
+		r[4] = now
+		r[6] = bool(r[6]) or crit
+		var l: Label3D = r[0]
+		l.text = str(int(round(r[2]))) + ("!" if r[6] else "")
+		l.font_size = 64 if r[6] else 50
+		if crit:
+			l.modulate = Color(1.0, 0.55, 0.2)
+			if col.a > 0.0:
+				l.modulate = col
+		if r[5] != null and r[5].is_valid():
+			r[5].kill()
+		r[5] = _fly(l, bool(r[6]))
+		return true
+	return false
+
+
+static func _fly(l: Label3D, crit: bool) -> Tween:
+	l.modulate.a = 1.0
+	l.outline_modulate.a = 1.0
+	l.scale = Vector3.ONE * (0.8 if crit else 0.85)
+	var tw := l.create_tween().set_parallel(true)
+	tw.tween_property(l, "scale", Vector3.ONE * (1.35 if crit else 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "position:y", l.position.y + 0.9, 0.7).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.45)
+	tw.tween_property(l, "outline_modulate:a", 0.0, 0.3).set_delay(0.45)
+	tw.chain().tween_callback(l.queue_free)
+	return tw
+
+
 ## Uçan hasar sayısı
 static func number(world: Node3D, pos: Vector3, value: float, crit := false, col := Color(0, 0, 0, 0)) -> void:
 	if world == null or not is_instance_valid(world) or not GameData.dmg_numbers:
+		return
+	if value > 0.0 and _merge(world, pos, value, crit, col):
 		return
 	var l := Label3D.new()
 	l.text = str(int(round(value))) + ("!" if crit else "")
@@ -123,13 +171,10 @@ static func number(world: Node3D, pos: Vector3, value: float, crit := false, col
 		l.modulate = col
 	world.add_child(l)
 	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3))
-	l.scale = Vector3.ONE * (0.5 if crit else 0.7)
-	var tw := l.create_tween().set_parallel(true)
-	tw.tween_property(l, "scale", Vector3.ONE * (1.35 if crit else 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "position:y", l.position.y + 1.3, 0.7).set_ease(Tween.EASE_OUT)
-	tw.tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.45)
-	tw.tween_property(l, "outline_modulate:a", 0.0, 0.3).set_delay(0.45)
-	tw.chain().tween_callback(l.queue_free)
+	var tw := _fly(l, crit)
+	if value > 0.0:
+		var now := Time.get_ticks_msec()
+		_live.append([l, pos, value, now, now, tw, crit])
 
 
 ## Yumuşak dört kollu yıldız dokusu (bir kez üretilir)

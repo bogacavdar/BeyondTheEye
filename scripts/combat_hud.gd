@@ -39,25 +39,30 @@ func _centered(s: String, c: Vector2, fs: int, color: Color) -> void:
 func _draw_slots() -> void:
     var pad: bool = GameData.input_mode=="pad"
     var keys := KEYS_PAD if pad else KEYS_MOUSE
-    var pitch := minf(210.0, floorf((size.x-64.0)/6.0))
-    var top := size.y-168.0
+    # From the third chamber on the names are known: keep icons, keys and timers only.
+    var compact: bool = room >= 3 and not tutorial_mode and not hub_mode
+    var tall := 92.0 if compact else 152.0
+    var pitch := minf(190.0 if compact else 210.0, floorf((size.x-64.0)/6.0))
+    var top := size.y-16.0-tall
     var left := size.x*0.5-3*pitch
-    var bar := Rect2(left,top,pitch*6,152)
+    var bar := Rect2(left,top,pitch*6,tall)
     _cv.draw_rect(bar,Color(DARK,0.94))
     _cv.draw_rect(bar,Color(UI.GOLD,0.65),false,2.0)
     for i in 6:
         var x := left+pitch*(i+0.5)
-        var slot := Rect2(left+pitch*i,top,pitch,152)
+        var slot := Rect2(left+pitch*i,top,pitch,tall)
         if i>0:
             var edge := Vector2(slot.position.x,top+15)
-            _cv.draw_line(edge,edge+Vector2(0,122),Color(UI.GOLD,0.62 if i==3 else 0.23),2)
+            _cv.draw_line(edge,edge+Vector2(0,tall-30.0),Color(UI.GOLD,0.62 if i==3 else 0.23),2)
         var label: String
         var icon: String
         var fraction: float
+        var wait := 0.0
         if i<3:
             var skill: Dictionary = hero.kit.skills[i]
             label=tr(String(skill.name))
             icon=String(skill.type)
+            wait=hero.skill_cd[i]
             fraction=hero.skill_cd[i]/maxf(hero.SKILL_CD[i],0.01)
         else:
             label=tr(ACTIONS[i-3])
@@ -81,7 +86,10 @@ func _draw_slots() -> void:
         var c := Vector2(x-kw/2-8,top+48)
         var kc := Vector2(x+40,top+48)
         _cv.draw_circle(c,34,Color("111938"),true,-1,true)
-        _icon(icon,c,19,ink)
+        if wait>=1.0:
+            _centered(str(ceili(wait)),c,30,LIGHT)
+        else:
+            _icon(icon,c,19,ink)
         _cv.draw_arc(c,34,0,TAU,64,Color(ink,0.22),2.5,true)
         if fraction<1.0:
             _cv.draw_arc(c,34,-PI/2,-PI/2+TAU*(1.0-fraction),64,UI.GOLD,3,true)
@@ -94,6 +102,8 @@ func _draw_slots() -> void:
         _cv.draw_rect(badge,Color("1c294b"))
         _cv.draw_rect(badge,Color(ink,0.83),false,1.6)
         _centered(key,kc,key_size,LIGHT)
+        if compact:
+            continue
         var fit:=_fit_name(label,int(pitch-14))
         var lines: Array=fit[0]
         for j in lines.size():
@@ -103,14 +113,14 @@ func _draw_slots() -> void:
 # both while a door prompt occupies that area, without changing game time.
 func _draw() -> void:
     var clock_before := _t
-    if not prompt.is_empty() and _t < 15.0:
+    if (room > 1 or not prompt.is_empty()) and _t < 15.0:
         _t += TAU*3.0
     super._draw()
     _t = clock_before
 
 func _draw_low(layer: CanvasItem) -> void:
     var clock_before := _t
-    if not prompt.is_empty() and _t < 15.0:
+    if (room > 1 or not prompt.is_empty()) and _t < 15.0:
         _t += TAU*3.0
     super._draw_low(layer)
     _t = clock_before

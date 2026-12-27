@@ -10,6 +10,23 @@ func _begin(n: int) -> void:
     elif n > 6:
         hero.parry_mult = 1.0
 
+# Two missed red attacks bring the help forward and slow the next warning.
+var _missed := 0
+
+func _on_attack_done(parryable: bool, e) -> void:
+    var before: int = dodges
+    super._on_attack_done(parryable, e)
+    if step != 4 or nice_t >= 0.0 or parryable or not is_instance_valid(e):
+        return
+    if dodges > before:
+        _missed = 0
+        e.windup_mult = 1.8
+        return
+    _missed += 1
+    if _missed >= 2:
+        idle_t = maxf(idle_t, IDLE_HINT + 0.1)
+        e.windup_mult = 2.6
+
 func _on_parried() -> void:
     var previous: int = parries
     super._on_parried()
@@ -20,6 +37,8 @@ func _on_parried() -> void:
 func _t(s: String) -> String:
     if step == 4 and s == STEPS[4]["text"]:
         return "Kesikli kızıl çizgiyi gördüğünde atıl!" if GameData.lang=="tr" else "Dash through the dashed red warning!"
+    if step == 4 and s == "Dash as the red warning fills":
+        return ("Kızıl alan dolarken bas: %s" if GameData.lang=="tr" else "Press as the red area fills: %s") % _key("dash")
     if step != 6:
         return super._t(s)
     var turkish: bool = GameData.lang == "tr"
