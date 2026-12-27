@@ -1,11 +1,11 @@
 # Proje durumu
 
-Güncellendi: 27 Aralık 2026. Yayındaki sürüm **0.17** (23 Aralık 2026); aşağıdaki okunabilirlik düzeltmeleri henüz paketlenmedi. Ayrıntılı eski kayıt (Fix12 ve adım 11–20): [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md).
+Güncellendi: 27 Aralık 2026. Yayındaki sürüm **0.18** (27 Aralık 2026). Ayrıntılı eski kayıt (Fix12 ve adım 11–20): [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md).
 
 ## Genel
 
 - Ana proje bu klasördeki Godot 4.7.2 projesidir. Fix13 klasöründe `.git` yok; GitHub'a gönderim ve paketleme ana oturumda yapılır.
-- 0.17 yayında: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
+- 0.18 yayında: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
 - [Yol haritası](ROADMAP.md): 11–21. adımlar tamamlandı. Sırada 22. adım, gerçek oyuncu testleri ve optimizasyon.
 - Hızlı kontrol `./tools/Verify.ps1`, kapsamlı kontrol `./tools/Verify.ps1 -Full`, Windows paketi `./tools/Export-Windows.ps1`.
 - Testler doğrulama profillerinde ve kayıt yuvası 3'te çalışır; oyuncunun kaydına dokunmaz. `scripts/aries_boss.gd` değişmez (sha1 `05708498…6bb98`).
@@ -45,7 +45,7 @@ Puanlar durağan görüntülerden ve kısa çekimlerden verildi; oyunun oynanı�
 - 27 Aralık testleri: evrim, hikaye, gizli, odalar hata=0 (`BTE_FAKE_PAD=1`, `--fixed-fps` OLMADAN; o seçenekle sahte hata verirler), dört sahne duman testi tamam.
 - Kalan görünürlük sorunları (Astra): iri boss gövdesi, üst üste binen uyarılar, yoğun ışık efektleri.
 - Arenaların hep daire olması: büyük iş, yeni yol haritasında konuşulacak.
-- 22. adım: 0.17 ekranda, telefonda ve tarayıcıda baştan sona oynanmadı; yalnız otomatik testlerden geçti. Oyuncu geri bildirimi, kalabalık oda ve telefon performansı ölçümü bekliyor.
+- 22. adım: 0.18 ekranda, telefonda ve tarayıcıda baştan sona oynanmadı; yalnız otomatik testlerden geçti. Oyuncu geri bildirimi, kalabalık oda ve telefon performansı ölçümü bekliyor.
 - 7 altı kalan evrim ve birleşimler: Işık ve Gölge 4,9; Tutku 5,1; Gül Oku 5,2; Savaş ve Sükûn 5,3; Gece Yarısı sureti 5,8; Kor Yörünge, Nişancı, Derin Rüya 5,9; Gök Gürültüsü 6,0. Rapor `Fix13/work/s19/ASTRA_ADIM19_son.md`.
 - Steam: iki gizli başarımın "Hidden" işareti ve simgeleri Boğaç'ta.
 - Seslerin kulakla değerlendirmesi Boğaç'ta (tını, seviye, boss uyarılarıyla karışma); sesler yalnız ölçümle denetlendi.
