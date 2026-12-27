@@ -336,14 +336,14 @@ func _wrap(s: String, pos: Vector2, width: float, fsize: int, col: Color) -> flo
 	var y := pos.y
 	for wd in words:
 		var test: String = wd if line == "" else line + " " + wd
-		if _font.get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > width and line != "":
-			draw_string(_font, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, width, fsize, col)
+		if UI.story_font().get_string_size(test, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x > width and line != "":
+			draw_string(UI.story_font(), Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, width, fsize, col)
 			y += fsize * 1.3
 			line = wd
 		else:
 			line = test
 	if line != "":
-		draw_string(_font, Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, width, fsize, col)
+		draw_string(UI.story_font(), Vector2(pos.x, y), line, HORIZONTAL_ALIGNMENT_LEFT, width, fsize, col)
 		y += fsize * 1.3
 	return y - pos.y
 
@@ -563,7 +563,7 @@ func _draw_house_panel(info: Dictionary) -> void:
 	y += 18.0
 	draw_line(Vector2(x, y), Vector2(x + tw, y), _alpha(gold, 0.5), 1.0)
 	y += 30.0
-	y += _wrap(tr(String(info["theme"])), Vector2(x, y), tw, 17, _alpha(UI.CREAM, 0.85))
+	y += _wrap(tr(String(info["theme"])), Vector2(x, y), tw, 20, _alpha(UI.CREAM, 0.95))
 	y += 20.0
 	var prog := BC.house_progress(GameData.chart, house)
 	_text(tr("STARS LIT"), Vector2(x, y), 14, _alpha(gold, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
@@ -578,7 +578,7 @@ func _draw_house_panel(info: Dictionary) -> void:
 	var ks: Array = info["keystone"]
 	_text(tr(String(ks[0])), Vector2(x, y), 20, gold, HORIZONTAL_ALIGNMENT_LEFT)
 	y += 26.0
-	y += _wrap(tr(String(ks[1])), Vector2(x, y), tw, 16, _alpha(UI.CREAM, 0.85))
+	y += _wrap(tr(String(ks[1])), Vector2(x, y), tw, 20, _alpha(UI.CREAM, 0.95))
 	y += 30.0
 	_text(tr("STARDUST"), Vector2(x, y), 14, _alpha(gold, 0.7), HORIZONTAL_ALIGNMENT_LEFT)
 	y += 30.0
@@ -633,8 +633,8 @@ func _draw_tooltip(n: Dictionary, i: int) -> void:
 		foot_col = UI.CREAM if afford else Color(1.0, 0.6, 0.5)
 	var w := 460.0
 	var fs_desc := 20
-	var desc_lines := ceilf(_font.get_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_desc).x / (w - 44.0)) + 0.4
-	var foot_lines := ceilf(_font.get_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / (w - 44.0))
+	var desc_lines := ceilf(UI.story_font().get_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, -1, fs_desc).x / (w - 44.0)) + 0.4
+	var foot_lines := ceilf(UI.story_font().get_string_size(foot, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x / (w - 44.0))
 	var h := 112.0 + desc_lines * fs_desc * 1.3 + (30.0 if now != "" else 0.0) + (28.0 if tot != "" else 0.0) + 20.0 + (52.0 if price >= 0 else 0.0) + foot_lines * 23.0
 	var pos := _mouse + Vector2(26, 20)
 	if pos.x + w > size.x - 10.0:
@@ -665,7 +665,7 @@ func _draw_tooltip(n: Dictionary, i: int) -> void:
 	if price >= 0:
 		# fiyat kutusu: ✦ 49 YILDIZ TOZU
 		var ptxt := "\u2726  %d  %s" % [price, tr("STARDUST")]
-		var pw := _font.get_string_size(ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 30.0
+		var pw := UI.story_font().get_string_size(ptxt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 30.0
 		var pr := Rect2(x, y - 6.0, pw, 40.0)
 		var pc := gold if afford else Color(1.0, 0.45, 0.38)
 		draw_rect(pr, Color(pc.r, pc.g, pc.b, 0.14))

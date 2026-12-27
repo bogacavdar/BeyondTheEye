@@ -59,7 +59,7 @@ static func pillar(parent: Node, at: Vector3, col: Color, width := 0.5, h := 9.0
 	c.height = h
 	c.radial_segments = 12
 	mi.mesh = c
-	var m := _add(Color(col.r, col.g, col.b, 0.75))
+	var m := _add(Color(col.r, col.g, col.b, 0.3))   # sütun içindeki kahraman ve uyarı görünsün
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
@@ -75,19 +75,19 @@ static func scorch(parent: Node, at: Vector3, col: Color, r: float, dur := 1.4) 
 	if parent == null:
 		return
 	var mi := MeshInstance3D.new()
-	var c := CylinderMesh.new()
-	c.top_radius = r
-	c.bottom_radius = r
-	c.height = 0.01
-	c.radial_segments = 32
+	var c := PlaneMesh.new()
+	c.size = Vector2(r * 2.0, r * 2.0)
 	mi.mesh = c
-	var m := _add(Color(col.r, col.g, col.b, 0.28))
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://shaders/scorch.gdshader")
+	m.set_shader_parameter("col", Color(col.r, col.g, col.b, 1.0))
+	m.set_shader_parameter("fade", 1.0)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 	mi.global_position = Vector3(at.x, 0.03, at.z)
 	var tw := mi.create_tween()
-	tw.tween_property(m, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
+	tw.tween_property(m, "shader_parameter/fade", 0.0, dur).set_ease(Tween.EASE_IN)
 	tw.tween_callback(mi.queue_free)
 
 
@@ -129,7 +129,7 @@ static func trail(node: Node3D, col: Color, amount := 26, size := 0.09, life := 
 static func impact(parent: Node, at: Vector3, col: Color, r: float, big := false) -> void:
 	shockwave(parent, at, col, r * (1.15 if big else 1.0))
 	if big:
-		shockwave(parent, at, col.lerp(Color.WHITE, 0.5), r * 0.6, 0.25)
-		pillar(parent, at, col, r * 0.35, 10.0)
+		shockwave(parent, at, col, r * 0.6, 0.25)
+		pillar(parent, at, col, r * 0.22, 10.0)
 	sparks(at + Vector3(0, 0.4, 0), col, 26 if big else 14, 0.8, 1.2 if big else 1.0)
 	scorch(parent, at, col, r * 0.8)

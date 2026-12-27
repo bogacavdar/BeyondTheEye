@@ -186,9 +186,9 @@ class Line extends Node3D:
 			if _t >= delay:
 				_fired = true
 				var H = load("res://scripts/hazards.gd")
-				(_bar.mesh as BoxMesh).size = Vector3(width, 1.8, length)
-				_bar.position.y = 0.9
-				_m.albedo_color.a = 0.9
+				(_bar.mesh as BoxMesh).size = Vector3(width, 0.6, length)   # alçak ve yarı saydam: 1,8 m opak kutu arkasındaki her şeyi örtüyordu
+				_bar.position.y = 0.3
+				_m.albedo_color.a = 0.5
 				Sfx.play("boom", -12.0, 0.1, 30, 1.9)
 				for hh in H.targets(hero):
 					var v: Vector3 = hh.global_position - global_position
@@ -332,11 +332,11 @@ class Spokes extends Node3D:
 			add_child(pv)
 			var m := MeshInstance3D.new()
 			var b := BoxMesh.new()
-			b.size = Vector3(width, 1.0, length)
+			b.size = Vector3(width, 0.22, length)   # alçak: yüksek ve opak kol beyaz blok gibi durup arkasını örtüyordu
 			m.mesh = b
 			m.material_override = _m
 			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			m.position = Vector3(0, 0.5, -length * 0.5 - 1.0)
+			m.position = Vector3(0, 0.11, -length * 0.5 - 1.0)
 			pv.add_child(m)
 
 	func _physics_process(delta: float) -> void:
@@ -348,7 +348,7 @@ class Spokes extends Node3D:
 			global_position = Vector3(follow.global_position.x, 0.0, follow.global_position.z)
 		var live := _t >= warn
 		rotation.y += spin * delta * (1.0 if live else 0.15)
-		_m.albedo_color.a = (0.85 if live else 0.15 + 0.12 * sin(_t * 25.0)) * (1.0 - clampf((_t - life + 0.3) / 0.3, 0.0, 1.0))
+		_m.albedo_color.a = (0.32 if live else 0.12 + 0.08 * sin(_t * 25.0)) * (1.0 - clampf((_t - life + 0.3) / 0.3, 0.0, 1.0))
 		_hit_cd -= delta
 		var H = load("res://scripts/hazards.gd")
 		if live and _hit_cd <= 0.0:

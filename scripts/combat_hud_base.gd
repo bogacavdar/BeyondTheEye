@@ -128,9 +128,10 @@ func _draw_hint() -> void:
 	# telefonda ipucu yazıları ~1,5 kat (dokunmatik kip)
 	var tk := 1.5 if GameData.input_mode == "touch" else 1.0
 	var w := 440.0 * (1.36 if tk > 1.0 else 1.0)
-	var lfs := int(17.0 * tk)
-	var lh := 24.0 * tk
-	var lines := _wrap(tr(String(_hint["text"])), lfs, w - 40.0)
+	var lfs := int(21.0 * tk)
+	var lh := 28.0 * tk
+	var hf := UI.story_font()
+	var lines := _wrap(tr(String(_hint["text"])), lfs, w - 40.0, hf)
 	var h := 62.0 * tk + lh * float(lines.size())
 	var r := Rect2(size.x - 40.0 - w, size.y * 0.42 - h * 0.5, w, h)
 	if GameData.input_mode == "touch":
@@ -141,7 +142,12 @@ func _draw_hint() -> void:
 	_cv.draw_rect(r, _a(col, 0.9 * a), false, 1.5)
 	_text(tr(String(_hint["title"])), Vector2(r.position.x + 20.0, r.position.y + 34.0 * tk), int(22.0 * tk), _a(col, a), false)
 	for i in lines.size():
-		_text(String(lines[i]), Vector2(r.position.x + 20.0, r.position.y + 62.0 * tk + lh * float(i)), lfs, _a(UI.CREAM, a), false)
+		_text(String(lines[i]), Vector2(r.position.x + 20.0, r.position.y + 62.0 * tk + lh * float(i)), lfs, _a(UI.CREAM, a), false, hf)
+
+
+## Vurulma kenarı arayüzün altındaki katmanda çizilir (combat_hud.gd)
+func _draw_hurt_edge() -> void:
+	pass
 
 
 func hurt_flash() -> void:
@@ -439,12 +445,7 @@ func _draw() -> void:
 	var gold := UI.GOLD
 	# --- vurulma kenarı
 	if _hurt > 0.0:
-		var e := 90.0
-		var c := Color(0.75, 0.1, 0.15, 0.45 * _hurt)
-		_cv.draw_rect(Rect2(0, 0, size.x, e), c)
-		_cv.draw_rect(Rect2(0, size.y - e, size.x, e), c)
-		_cv.draw_rect(Rect2(0, 0, e, size.y), c)
-		_cv.draw_rect(Rect2(size.x - e, 0, e, size.y), c)
+		_draw_hurt_edge()
 
 	# --- can
 	var bx := Vector2(40, 40)
@@ -533,14 +534,14 @@ func _draw() -> void:
 		var bnw := maxf(_font.get_string_size(tr(_banner_a), HORIZONTAL_ALIGNMENT_LEFT, -1, bfs).x, size.x * 0.3)
 		var bnh := ((82.0 if _banner_b != "" else 58.0) * bs + (6.0 if on_top and _banner_b != "" else 0.0)) * bk
 		var brc := Rect2(size.x * 0.5 - bnw * 0.5 - 40.0 * bk, by - 46.0 * bs * bk, bnw + 80.0 * bk, bnh)
-		_cv.draw_rect(brc, Color(0.01, 0.02, 0.04, (0.62 if on_top else 0.7) * a))
+		_cv.draw_rect(brc, Color(0.01, 0.02, 0.04, (0.88 if on_top else 0.8) * a))   # açık ve parlak zeminde de okunsun
 		if on_top:
 			var gl := _a(Color(gold.r, gold.g, gold.b, 0.8), a)
 			_cv.draw_line(brc.position, brc.position + Vector2(brc.size.x, 0), gl, maxf(1.5 * bk, 1.0))
 			_cv.draw_line(brc.position + Vector2(0, brc.size.y), brc.end, gl, maxf(1.5 * bk, 1.0))
 		_text(tr(_banner_a), Vector2(size.x * 0.5, by), bfs, _a(gold, a))
 		if _banner_b != "":
-			_text(_banner_b, Vector2(size.x * 0.5, by + 30.0 * bs * bk), int(22.0 * (1.35 if on_top else 1.0) * bk + 0.5), _a(UI.CREAM, a))
+			_text(_banner_b, Vector2(size.x * 0.5, by + 30.0 * bs * bk), int(22.0 * (1.35 if on_top else 1.0) * bk + 0.5), _a(Color.WHITE, a), true, UI.story_font())
 
 	if _ev_t >= 0.0 and not _ev.is_empty():
 		_draw_event_card(gold)
@@ -625,7 +626,8 @@ func _draw_combo() -> void:
 	var s := tr("%d HITS") % n
 	var w := _font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var right := size.x - 56.0
-	var y := size.y * 0.38
+	var y := size.y * 0.3   # ipucu kartının üstünde (kart %36'da başlar)
+	_strip_rect(Rect2(right - maxf(w, 150.0) - 14.0, y - float(fs) - 2.0, maxf(w, 150.0) + 28.0, float(fs) + 26.0))
 	_text(s, Vector2(right - w, y), fs, _a(col, a), false)
 	var bw := 150.0
 	var frac := clampf(ct / 1.5, 0.0, 1.0)
@@ -854,6 +856,7 @@ func _draw_boss_bar() -> void:
 	var bk = boss.get("kind")
 	_text(String(bg.get(String(bk) if bk != null else "aries", "\u2648")) + "\uFE0E", Vector2(x - 34, y + 18), 30, gold, true, _sym)
 	var btitle: String = String(boss.get("title")) if boss.get("title") != null else "ARIES  ·  THE RAM'S FURY"
+	_strip(tr(btitle), Vector2(size.x * 0.5, y - 12), 22)
 	_text(tr(btitle), Vector2(size.x * 0.5, y - 12), 22, gold)
 
 
@@ -885,16 +888,23 @@ func _draw_reward_and_boons() -> void:
 		var nw := _font.get_string_size(rname, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		_strip_rect(Rect2(x - nw - 10.0, y + 22.0, nw + 16.0, 24.0))
 		_text(rname, Vector2(x - nw, y + 40.0), 16, gold, false)
-	# alınan lütuflar: gezegen sembolleri sıra halinde
-	var bx := x - 20.0
-	var by := y + (78.0 if rname != "" else 50.0)
-	var i := 0
+	# alınan lütuflar: gezegen başına tek simge ve adet (tek tek dizilince küçük ve sayılamaz oluyordu)
+	var by := y + (84.0 if rname != "" else 56.0)
+	var counts := {}
 	for id in GameData.run_boons:
 		var b := Boons.get_boon(String(id))
-		if b.is_empty():
-			continue
-		var pl2: Dictionary = Boons.PLANETS[b["planet"]]
-		_text(String(pl2["glyph"]) + "\uFE0E", Vector2(bx - float(i % 6) * 30.0, by + float(i / 6) * 32.0), 24, pl2["color"], true, _sym)
+		if not b.is_empty():
+			counts[b["planet"]] = int(counts.get(b["planet"], 0)) + 1
+	if not counts.is_empty():
+		var cols := mini(counts.size(), 4)
+		_strip_rect(Rect2(x + 14.0 - 66.0 * float(cols), by - 32.0, 66.0 * float(cols), 42.0 * ceilf(counts.size() / 4.0) + 2.0))
+	var i := 0
+	for p in counts:
+		var pl2: Dictionary = Boons.PLANETS[p]
+		var at := Vector2(x - 34.0 - float(i % 4) * 66.0, by + float(i / 4) * 42.0)
+		_text(String(pl2["glyph"]) + "\uFE0E", at, 32, pl2["color"], true, _sym)
+		if int(counts[p]) > 1:
+			_text(str(counts[p]), at + Vector2(16.0, 4.0), 20, UI.CREAM, false, UI.story_font())
 		i += 1
 
 

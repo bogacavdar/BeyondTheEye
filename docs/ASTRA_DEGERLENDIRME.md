@@ -49,3 +49,28 @@ Kendi bildirdiği kalan sorunlar için hüküm: **Kısmen doğru.** İri boss ka
 4. Doğru oynayan öğretici denemesi ve adım süreleri.
 5. Erken, orta ve ileri kayıttan menüler.
 6. Bot kararları, ölüm nedenleri ve varsa gerçek oyuncu kaydı.
+
+## 27 Aralık 2026, ikinci rapor (0.18, genel puan 8,0)
+
+Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_018.md`. Düzeltmeler 0.18'den sonra yapıldı, henüz yayımlanmadı.
+
+| # | Öneri | Hüküm | Neden | Yapılan |
+| --- | --- | --- | --- | --- |
+| 1 | Kahraman kalabalıkta kayboluyor | **Doğru** | Kova'da iri düşmanın arkasında siluet zayıf kalıyordu. | Siluet güçlendi; iri düşman kamerayla kahramanın arasına girince başında ok çıkıyor (`hero.gd`). |
+| 2 | Yeteneklerde beyaz örtü | **Doğru** | Yer izi parlak bir diskti; açık zeminde bembeyaz oluyordu. | İz çember oldu (`shaders/scorch.gdshader`), ışık sütunu, halka ve Tutulma ışığı kısıldı. |
+| 3 | Hasar sayısı, ad ve can çubuğu çakışıyor | **Doğru** | Sayılar adın tam üstünde açılıyordu. | Sayı hedefin yanındaki boş yere açılıyor (`hit_fx.gd`). |
+| 4 | Uyarı dili kalabalık, beyaz şeritler | **Kısmen doğru** | Çift çizgi = savuştur, kesik = kaç dili zaten var. Yanlış olan şeritlerin 1,8 m yüksek opak kutuya dönüşmesiydi. | Şeritler alçak ve saydam (`hazards.gd`), açık renkler doygunlaştı, hasarsız rüzgâr okları soluk (`cues.gd`). |
+| 5 | Kırmızı vurulma kenarı sert | **Doğru** | Dört düz dikdörtgendi ve arayüzü boyuyordu. | Yumuşak kenar (`shaders/hurt_edge.gdshader`), arayüzün altında, vuruşun geldiği yönde güçlü. |
+| 6 | Bilgi kartı sayaçla çakışıyor | **Doğru** | İkisi aynı yükseklikteydi. | Sayaç yukarı alındı ve koyu zemin aldı; kart 21 punto düz yazı. |
+| 7 | Boss duyurusu okunmuyor | **Doğru** | Zemin %62 saydamdı. | Koyu zemin, düz beyaz yönerge. |
+| 8 | Menülerde süslü yazı | **Kısmen doğru** | Menülerin çoğu zaten düz yazıydı. | Silah Sunağı, Gök Kadranı ve harita açıklamaları düz ve en az 20-22 punto. |
+| 9 | Küçük bilgiler | **Kısmen doğru** | Element satırı zaten 21 punto. | Lütuflar gezegen başına tek simge ve adet. |
+| 10 | Emoji gibi burç simgeleri | **Doğru** | Yazı tipi renkli emojiye düşüyordu. | Almanak ve Demirci düz çizgi simge kullanıyor (`ui_style.gd`). |
+| 11 | İlk odalar hedef süreyi aşıyor | **Ölçülmeden değişmez** | Kanıt yalnız bot. Astra da hasar azaltma demedi. | Yapılmadı, gerçek oyuncu kaydı bekleniyor. |
+| 12 | Arenalar hep daire | **Kısmen doğru** | Doğru ama bütün saldırılar daire sınırına göre. | Yeni yol haritasına bırakıldı. |
+
+### Astra'nın yanıtı
+
+On iki hükme de itiraz etmedi (`Fix13/work/astra_oyun/ASTRA_YANIT_018.md`). Görsel puan **8,5** (güven %85): okunabilirlik 7,1 → 8,4; efekt 7,5 → 8,7; arayüz 6,9 → 8,3; menüler 7,6 → 8,6. Yalnız kare gördü; oyunun akışını ve dengesini ölçmedi.
+
+Kalan üç notu: boss adı ve lütuf simgeleri açık zeminde silik (**Doğru**, arkalarına koyu şerit konuldu); parlak vuruşta ok zayıflıyor (**Kısmen doğru**, siluet ve halka yeri gösteriyor, dokunulmadı); kalabalık yakın dövüşte sayılar ile adlar hâlâ yaklaşıyor (**Doğru**, açık iş).

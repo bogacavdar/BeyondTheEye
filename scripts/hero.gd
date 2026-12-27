@@ -1,6 +1,7 @@
 extends "res://scripts/hero_base.gd"
 
 var victory_safe := false
+var last_hit_dir := Vector3.ZERO   # the interface leans its red edge towards the attacker
 
 func finish_combat() -> void:
     victory_safe = true
@@ -13,6 +14,7 @@ func finish_combat() -> void:
 func take_damage(amount: float, from_dir: Vector3, parryable := true) -> String:
     if victory_safe:
         return "miss"
+    last_hit_dir = from_dir
     return super.take_damage(amount, from_dir, parryable)
 
 func apply_poison(dps: float, dur: float) -> void:
@@ -57,6 +59,8 @@ func _visibility(second: bool) -> void:
     var xray := ShaderMaterial.new()
     xray.shader = preload("res://shaders/hero_xray.gdshader")
     xray.set_shader_parameter("col", tint)
+    xray.set_shader_parameter("strength", 0.9)
+    xray.render_priority = 6
     m_navy.next_pass = xray
     m_navy2.next_pass = xray
     var ring := MeshInstance3D.new()
@@ -78,9 +82,56 @@ func _visibility(second: bool) -> void:
     ring.scale = Vector3(1.0, 0.05, 1.0)
     ring.position = Vector3(0.0, 0.05, 0.0)
     add_child(ring)
+    _arrow = Label3D.new()
+    _arrow.name = "HeroArrow"
+    _arrow.text = "▼"
+    _arrow.font = load("res://scripts/ui_style.gd").symbol_font()
+    _arrow.font_size = 64
+    _arrow.pixel_size = 0.007
+    _arrow.outline_size = 18
+    _arrow.outline_modulate = Color(0.01, 0.03, 0.08, 1.0)
+    _arrow.modulate = tint
+    _arrow.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    _arrow.no_depth_test = true
+    _arrow.render_priority = 8
+    _arrow.outline_render_priority = 7
+    _arrow.position = Vector3(0.0, 2.35, 0.0)
+    _arrow.visible = false
+    add_child(_arrow)
+
+# The arrow shows only while a large foe stands between the camera and the hero.
+var _arrow: Label3D
+var _cover := 0.0
+
+func _tick_arrow(delta: float) -> void:
+    if not is_instance_valid(_arrow):
+        return
+    var covered := false
+    var cam := get_viewport().get_camera_3d()
+    if cam != null and not dead:
+        var from := cam.global_position
+        var to := global_position + Vector3(0.0, 0.9, 0.0) - from
+        var far := to.length()
+        var dir := to / maxf(far, 0.01)
+        for foe in get_tree().get_nodes_in_group("enemies"):
+            if not is_instance_valid(foe) or foe.get("dead") == true:
+                continue
+            var wide := float(foe.radius) if foe.get("radius") != null else 0.5
+            if wide < 0.6:
+                continue
+            var rel: Vector3 = foe.global_position + Vector3(0.0, wide * 1.3, 0.0) - from
+            var along := rel.dot(dir)
+            if along < far - 0.5 and (rel - dir * along).length() < wide * 1.15:
+                covered = true
+                break
+    _cover = move_toward(_cover, 1.0 if covered else 0.0, delta * 6.0)
+    _arrow.visible = _cover > 0.05
+    _arrow.modulate.a = _cover
+    _arrow.outline_modulate.a = _cover
 
 # Bind the grip visually, keeping the original weapon angle and attack logic.
 func _process(delta: float) -> void:
     super._process(delta)
+    _tick_arrow(delta)
     if is_instance_valid(sword):
         sword.global_position = el_r.to_global(Vector3(0.0,-0.317,-0.02))

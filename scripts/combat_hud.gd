@@ -109,6 +109,40 @@ func _draw_slots() -> void:
         for j in lines.size():
             _centered(lines[j],Vector2(x,top+116+(j-(lines.size()-1)*0.5)*27),fit[1],LIGHT if ready_now else Color("b8c3df"))
 
+# Red edge on damage: a soft shader below every panel, so the interface keeps
+# its own colours. The side the blow came from is a little stronger.
+var _edge: ColorRect = null
+var _edge_side := Vector2.ZERO
+var _hp_seen := -1.0
+
+func hurt_flash() -> void:
+    super.hurt_flash()
+    _edge_side = Vector2.ZERO
+    var cam := get_viewport().get_camera_3d()
+    var dir = hero.get("last_hit_dir") if is_instance_valid(hero) else null
+    if cam != null and dir is Vector3:
+        var b := cam.global_transform.basis
+        var ahead := Vector3(b.z.x,0.0,b.z.z).normalized()
+        _edge_side = Vector2(-dir.dot(b.x),-dir.dot(ahead)).limit_length(1.0)
+
+func _process(delta: float) -> void:
+    super._process(delta)
+    if _edge == null:
+        _edge = ColorRect.new()
+        _edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        _edge.show_behind_parent = true
+        var mat := ShaderMaterial.new()
+        mat.shader = preload("res://shaders/hurt_edge.gdshader")
+        _edge.material = mat
+        add_child(_edge)
+        move_child(_edge,0)
+    _edge.visible = _hurt > 0.0 and not hub_mode
+    if _edge.visible:
+        _edge.position = Vector2.ZERO
+        _edge.size = size
+        _edge.material.set_shader_parameter("power",0.62*_hurt)
+        _edge.material.set_shader_parameter("side",_edge_side)
+
 # The base HUD paints the introductory strip before its text. Suppress
 # both while a door prompt occupies that area, without changing game time.
 func _draw() -> void:

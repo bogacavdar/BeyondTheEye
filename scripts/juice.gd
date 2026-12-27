@@ -158,7 +158,7 @@ static func ring_wave(parent: Node3D, pos: Vector3, c: Color, radius := 3.0, dur
 	t.ring_segments = 4
 	var mi := MeshInstance3D.new()
 	mi.mesh = t
-	var m := _add_mat(c, 3.0)
+	var m := _add_mat(c, 1.5)
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)

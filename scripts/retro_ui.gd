@@ -27,33 +27,35 @@ func _ready() -> void:
 	var p := UI.panel(Color(1.0, 0.45, 0.35))
 	cc.add_child(p)
 	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 5)
 	vb.custom_minimum_size = Vector2(900, 0)
 	p.add_child(vb)
-	var t := UI.label("SKY DIAL", 40)
+	var t := UI.label("SKY DIAL", 34)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
-	var d := UI.label("Retrogrades and eclipses: optional curses for those who seek a harder sky", 17, UI.CREAM)
+	var d := UI.body_label("Retrogrades and eclipses: optional curses for those who seek a harder sky", 22, UI.CREAM)
 	d.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(d)
 	vb.add_child(UI.divider(320))
 	_head = UI.label("", 26, Color(1.0, 0.55, 0.45))
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_head)
-	_sub = UI.label("", 17, UI.CREAM)
+	_sub = UI.body_label("", 22, UI.CREAM)
 	_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_sub)
 	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 6)
+	_list.add_theme_constant_override("separation", 3)
 	vb.add_child(_list)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 20)
 	vb.add_child(row)
 	var clear := UI.button("CLEAR ALL", 20)
+	clear.custom_minimum_size.y = 44
 	clear.pressed.connect(_clear_all)
 	row.add_child(clear)
 	var close := UI.button("CLOSE", 20)
+	close.custom_minimum_size.y = 44
 	close.pressed.connect(_close)
 	row.add_child(close)
 	refresh()
@@ -102,6 +104,9 @@ func _row(c: Dictionary) -> Control:
 	var box := PanelContainer.new()
 	var red := Color(1.0, 0.45, 0.35)
 	box.add_theme_stylebox_override("panel", UI.box(Color(0.12, 0.04, 0.08, 0.9) if lit else Color(0.04, 0.06, 0.15, 0.9), red if lit else Color(UI.GOLD.r, UI.GOLD.g, UI.GOLD.b, 0.35), 2 if lit else 1, 12))
+	var st: StyleBoxFlat = box.get_theme_stylebox("panel")
+	st.content_margin_top = 2
+	st.content_margin_bottom = 2
 	var hb := HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 14)
 	box.add_child(hb)
@@ -114,8 +119,8 @@ func _row(c: Dictionary) -> Control:
 	tv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tv.add_theme_constant_override("separation", 0)
 	hb.add_child(tv)
-	tv.add_child(UI.label(String(c["name"]), 20, red if lit else UI.GOLD))
-	var dl := UI.label(String(c["desc"]), 15, UI.CREAM)
+	tv.add_child(UI.label(String(c["name"]), 22, red if lit else UI.GOLD))
+	var dl := UI.body_label(String(c["desc"]), 22, UI.CREAM)
 	tv.add_child(dl)
 	# kademe noktaları
 	var pips := ""
@@ -126,7 +131,7 @@ func _row(c: Dictionary) -> Control:
 	pl.custom_minimum_size = Vector2(80, 0)
 	pl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hb.add_child(pl)
-	var heat_l := UI.label("+%d" % int(c["heat"]), 16, UI.CREAM)
+	var heat_l := UI.body_label("+%d" % int(c["heat"]), 22, UI.CREAM)
 	heat_l.custom_minimum_size = Vector2(34, 0)
 	hb.add_child(heat_l)
 	var minus := UI.button("-", 20)

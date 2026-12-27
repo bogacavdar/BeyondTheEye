@@ -106,6 +106,7 @@ static func story_font() -> Font:
 		_story = FontVariation.new()
 		_story.base_font = ThemeDB.fallback_font
 		_story.variation_embolden = 0.55
+		_story.fallbacks = [symbol_font()]   # burç işaretleri renkli emoji yerine düz çizgi olsun
 	return _story
 
 
@@ -133,6 +134,16 @@ static func symbol_font() -> Font:
 		_sym.font_names = PackedStringArray(["Segoe UI Symbol", "Noto Sans Symbols", "Noto Sans Symbols 2", "DejaVu Sans", "Symbola"])
 		_sym.fallbacks = [font()]
 	return _sym
+
+
+## Süslü başlık yazısı; burç işaretlerini düz çizgi sembolden alır
+static var _sign: FontVariation = null
+static func sign_font() -> Font:
+	if _sign == null:
+		_sign = FontVariation.new()
+		_sign.base_font = font()
+		_sign.fallbacks = [symbol_font()]
+	return _sign
 
 
 static func label3d(text: String, size := 64, color := GOLD, energy := 1.6) -> Label3D:

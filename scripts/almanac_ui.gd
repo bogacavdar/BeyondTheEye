@@ -148,6 +148,8 @@ func GameData_ach_count() -> int:
 
 func _para(text: String, size: int, col: Color) -> Label:
 	var l := UI.label(text, size, col, 3) if size >= 30 else UI.body_label(text, size, col, 3)   # Adım 20 eki: küçük yazı en az 22 px, gövde yazısı
+	if text.contains("\uFE0E"):
+		l.add_theme_font_override("font", UI.sign_font())   # burç işareti renkli emoji olmasın
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.custom_minimum_size = Vector2(960, 0)
 	_page.add_child(l)
@@ -177,10 +179,10 @@ func _show(s: String) -> void:
 	var pg: Dictionary = Almanac.PAGES[s]
 	var col: Color = pg["col"]
 	if not Almanac.visited(s):
-		_para(String(pg["glyph"]) + "︎", 64, UI.LOCKED)
+		_para(String(pg["glyph"]) + "\uFE0E", 64, UI.LOCKED)
 		_para(tr("This page is still dark. Reach this sign's lands to read it."), 20, UI.LOCKED)
 		return
-	_para(String(pg["glyph"]) + "︎  " + Almanac.t(pg["name"]), 40, col)
+	_para(String(pg["glyph"]) + "\uFE0E  " + Almanac.t(pg["name"]), 40, col)
 	_para(Almanac.t(pg["zone"]), 20, INK)
 	_sep()
 	_para(tr("THE MYTH"), 20, UI.GOLD)

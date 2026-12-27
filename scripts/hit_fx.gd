@@ -142,12 +142,40 @@ static func _fly(l: Label3D, crit: bool) -> Tween:
 	l.outline_modulate.a = 1.0
 	l.scale = Vector3.ONE * (0.8 if crit else 0.85)
 	var tw := l.create_tween().set_parallel(true)
-	tw.tween_property(l, "scale", Vector3.ONE * (1.35 if crit else 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "scale", Vector3.ONE * (1.15 if crit else 1.0), 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "position:y", l.position.y + 0.9, 0.7).set_ease(Tween.EASE_OUT)
 	tw.tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.45)
 	tw.tween_property(l, "outline_modulate:a", 0.0, 0.3).set_delay(0.45)
 	tw.chain().tween_callback(l.queue_free)
 	return tw
+
+
+## Sayı, hedefin adının ve can çubuğunun yanına açılır; havada başka sayı varsa boş tarafa ya da bir satır yukarı geçer
+static var _side := 1.0
+static func _free_spot(world: Node3D, pos: Vector3) -> Vector3:
+	var right := Vector3.RIGHT
+	var cam := world.get_viewport().get_camera_3d()
+	if cam != null:
+		right = cam.global_transform.basis.x
+		right.y = 0.0
+		right = right.normalized()
+	_side = -_side
+	for step in 5:
+		for s in [_side, -_side]:
+			var off: Vector3 = right * s * 0.95 + Vector3(0, 0.1 + 0.75 * float(step), 0)
+			var free := true
+			for r in _live:
+				if not is_instance_valid(r[0]):
+					continue
+				# yazı yatayda geniştir: yatay ve düşey uzaklık ayrı ölçülür
+				var gap: Vector3 = r[0].global_position - (pos + off)
+				var up: Vector3 = cam.global_transform.basis.y if cam != null else Vector3.UP
+				if absf(gap.dot(right)) < 1.5 and absf(gap.dot(up)) < 0.8:
+					free = false
+					break
+			if free:
+				return off
+	return right * _side * 0.95
 
 
 ## Uçan hasar sayısı
@@ -170,7 +198,7 @@ static func number(world: Node3D, pos: Vector3, value: float, crit := false, col
 	if col.a > 0.0:
 		l.modulate = col
 	world.add_child(l)
-	l.global_position = pos + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3))
+	l.global_position = pos + _free_spot(world, pos)
 	var tw := _fly(l, crit)
 	if value > 0.0:
 		var now := Time.get_ticks_msec()

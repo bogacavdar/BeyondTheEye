@@ -301,7 +301,7 @@ class Burst extends Node3D:
 			add_child(ex)
 			ex.position.y = 0.4
 			load(SKFX).impact(get_parent(), p, col, radius, radius >= 3.0)
-			Fx.flash_light(p + Vector3(0, 1, 0), col, 5.0, radius * 2.5, 0.3)
+			Fx.flash_light(p + Vector3(0, 1, 0), col, 2.0, radius * 2.0, 0.3)   # açık zemini beyaza boyamasın
 			Fx.shake(0.3)
 			if hit > 0:
 				Fx.hitstop(0.05)
@@ -485,7 +485,7 @@ class Vortex extends Node3D:
 		_arms.position.y = 0.3
 		add_child(_arms)
 		for i in 3:
-			var arc = load("res://scripts/slash_fx.gd").make(0.0, 2.2, 0.3, radius, col, 99.0)
+			var arc = load("res://scripts/slash_fx.gd").make(0.0, 2.2, radius * 0.55, radius, Color(col.r * 0.6, col.g * 0.68, col.b, 0.6), 99.0)
 			arc.rotation.y = TAU * float(i) / 3.0
 			_arms.add_child(arc)
 		load(SKFX).scorch(get_parent(), global_position, col, radius, duration)

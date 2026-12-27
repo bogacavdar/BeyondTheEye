@@ -32,7 +32,7 @@ func _ready() -> void:
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(t)
 	vb.add_child(UI.divider(320))
-	_dust = UI.label("", 18, UI.CREAM)
+	_dust = UI.body_label("", 24, UI.CREAM)
 	_dust.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vb.add_child(_dust)
 	_list = VBoxContainer.new()
@@ -61,8 +61,8 @@ func refresh() -> void:
 		var sk: Array = []
 		for s in w["skills"]:
 			sk.append(tr(String(s)))
-		var b := UI.button("%s\n%s   —   %s\n%s" % [tr(id), tr(String(w["style"])), status, "  ·  ".join(sk)], 18, w["color"] if open else Color(0.86, 0.79, 0.58))
-		b.custom_minimum_size = Vector2(820, 100)
+		var b := UI.body_button("%s\n%s   —   %s\n%s" % [tr(id), tr(String(w["style"])), status, "  ·  ".join(sk)], 22, w["color"] if open else Color(0.86, 0.79, 0.58))
+		b.custom_minimum_size = Vector2(860, 108)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if chosen:
 			b.add_theme_stylebox_override("normal", UI.box(Color(0.14, 0.16, 0.38, 0.95), UI.CREAM, 2))

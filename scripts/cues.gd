@@ -13,6 +13,7 @@ uniform bool guard;
 uniform float reach;
 uniform float half_width;
 uniform float arc = 7.0;
+uniform float ghost = 1.0;   // rüzgâr yönü hasar vermez: saldırı işaretlerinden soluk durur
 uniform float border_w = 0.044;
 uniform vec4 tint : source_color = vec4(1.0,0.1,0.18,0.62);   // kenarın içindeki opak renk bandı: açık zeminde de renk doygun kalsın
 varying vec2 p;
@@ -50,7 +51,7 @@ void fragment(){
     // altın: doygun turuncu-altın; yalnız iç çizgi HDR parlar, bant ve dolgu beyaza kaçmaz
     vec3 tc=guard ? vec3(1.0,0.62,0.04)*1.12 : tint.rgb;
     ALBEDO=mix(tc,ink*(guard ? mix(1.0,1.5,core) : 1.0),border);
-    ALPHA=max(max(border*0.95,band*tint.a),fill*tint.a);
+    ALPHA=max(max(border*0.95,band*tint.a),fill*tint.a)*ghost;
 }
 """
     get_parent().child_entered_tree.connect(_watch)
@@ -70,6 +71,7 @@ func _material(blockable: bool, radius: float, width: float, arc := 7.0, tint = 
     m.set_shader_parameter("half_width",width)
     m.set_shader_parameter("arc",arc)
     var c:Color=(GOLD if blockable else RED) if tint==null else tint
+    c=_ink(c)
     m.set_shader_parameter("tint",Color(c.r,c.g,c.b,0.88 if c.a>0.0 else 0.0))
     return m
 
@@ -104,7 +106,7 @@ func _zone(n):
         for pv in n.get_children():
             if not (pv is Node3D) or pv is MeshInstance3D: continue
             var mark:=_plane(n.width,n.length,false)
-            mark.material_override.set_shader_parameter("tint",Color(n.col.r,n.col.g,n.col.b,0.88))
+            mark.material_override.set_shader_parameter("tint",Color(_ink(n.col),0.88))
             mark.position=Vector3(0,0.09,-n.length*0.5-1.0)
             pv.add_child(mark)
     elif n is HZ.Gust:
@@ -113,6 +115,7 @@ func _zone(n):
         for k in [-1,0,1]:
             var mark:=_plane(1.1,n.bounds*1.6,false)
             mark.material_override.set_shader_parameter("tint",Color(0,0,0,0))
+            mark.material_override.set_shader_parameter("ghost",0.42)
             mark.name="DashCue%d" % (k+1)   # aynı adla eklenirse Godot yeniden adlandırır
             mark.top_level=true
             n.add_child(mark)
@@ -144,6 +147,12 @@ func _hazard(n):
     n.add_child(mark)
 
     mark.add_to_group("bte_dash_marks")
+
+# Pale element tints read as plain white blocks. Keep the hue, add saturation
+# and lower the brightness so that the edge and the arrows stay visible.
+func _ink(c: Color) -> Color:
+    if c.a<=0.0 or c.s>=0.55: return c
+    return Color.from_hsv(c.h if c.s>0.04 else 0.58,0.55,minf(c.v,0.86),c.a)
 
 func _gold(c: Color) -> bool:
     return Color(c.r,c.g,c.b,1.0).is_equal_approx(GOLD)
