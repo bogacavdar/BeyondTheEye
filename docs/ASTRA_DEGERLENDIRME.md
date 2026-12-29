@@ -52,7 +52,7 @@ Kendi bildirdiği kalan sorunlar için hüküm: **Kısmen doğru.** İri boss ka
 
 ## 27 Aralık 2026, ikinci rapor (0.18, genel puan 8,0)
 
-Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_018.md`. Düzeltmeler 0.18'den sonra yapıldı, henüz yayımlanmadı.
+Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_018.md`. Düzeltmeler 0.19 ile yayımlandı (29 Aralık).
 
 | # | Öneri | Hüküm | Neden | Yapılan |
 | --- | --- | --- | --- | --- |

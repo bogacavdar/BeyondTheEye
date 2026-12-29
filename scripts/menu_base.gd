@@ -293,7 +293,7 @@ func _build_ui() -> void:
 	skl.offset_bottom = -44.0
 	root.add_child(skl)
 
-	var ver := UI.label("v0.18 · test build", 15, UI.GOLD_DIM)
+	var ver := UI.label("v0.19 · test build", 15, UI.GOLD_DIM)
 	ver.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	ver.offset_left = -230.0
 	ver.offset_top = -44.0
