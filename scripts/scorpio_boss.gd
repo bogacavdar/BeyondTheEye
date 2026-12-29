@@ -11,6 +11,7 @@ extends "res://scripts/aries_boss.gd"
 
 signal hint(a: String, b: String)
 
+var _struck := false
 const H = preload("res://scripts/hazards.gd")
 const AriesS = preload("res://scripts/aries_boss.gd")
 const PINCER := {"windup": 0.6, "act": 0.16, "recover": 0.6, "dmg": 22.0, "reach": 3.8, "arc": 120.0}
@@ -258,6 +259,7 @@ func _set_state(s: String) -> void:
 			Sfx.play("bossroar", -10.0, 0.08, 0, 1.0)
 		"act":
 			_done = false
+			_struck = false
 			tele.visible = false
 		"recover":
 			tele.visible = false
@@ -347,7 +349,8 @@ func _act(_delta: float, _sm: float) -> Vector3:
 				_hidden = true
 				var tw := create_tween()
 				tw.tween_property(vis, "position:y", -4.0, 0.35)
-			if _st >= 0.5 and _st < 0.55 and H.hero_ok(hero):
+			if _st >= 0.5 and not _struck and H.hero_ok(hero):
+				_struck = true   # tek patlama: süre aralığı üç kareye denk gelip üst üste üç patlama koyuyordu
 				var b2 := H.Blast.new()
 				b2.hero = hero
 				b2.radius = 2.8
@@ -371,7 +374,8 @@ func _act(_delta: float, _sm: float) -> Vector3:
 				fr.dmg = 20.0 * dmg_mult
 				fr.position = Vector3(global_position.x, 0.0, global_position.z)
 				get_parent().add_child(fr)
-			if _st >= 0.6 and _st < 0.65:
+			if _st >= 0.6 and not _struck:
+				_struck = true
 				var fr2 := AriesS.FireRing.new()
 				fr2.hero = hero
 				fr2.dmg = 20.0 * dmg_mult

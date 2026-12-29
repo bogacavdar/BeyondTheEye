@@ -61,11 +61,19 @@ func refresh() -> void:
 		var sk: Array = []
 		for s in w["skills"]:
 			sk.append(tr(String(s)))
-		var b := UI.body_button("%s\n%s   —   %s\n%s" % [tr(id), tr(String(w["style"])), status, "  ·  ".join(sk)], 22, w["color"] if open else Color(0.86, 0.79, 0.58))
+		var b := UI.body_button("%s\n%s\n%s" % [tr(id), tr(String(w["style"])), "  ·  ".join(sk)], 22, w["color"] if open else Color(0.86, 0.79, 0.58))
 		b.custom_minimum_size = Vector2(860, 108)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		if chosen:
 			b.add_theme_stylebox_override("normal", UI.box(Color(0.14, 0.16, 0.38, 0.95), UI.CREAM, 2))
+		# durum ve fiyat sağda ayrı sütunda: silahlar bir bakışta karşılaştırılsın
+		var tag := UI.body_label(status, 24, UI.CREAM if chosen else (UI.GOLD if open or GameData.stardust >= int(w["price"]) else UI.LOCKED))
+		tag.set_anchors_preset(Control.PRESET_FULL_RECT)
+		tag.offset_right = -24
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(tag)
 		b.disabled = (not open) and GameData.stardust < int(w["price"])
 		b.pressed.connect(func():
 			if not GameData.weapons_open.has(id):

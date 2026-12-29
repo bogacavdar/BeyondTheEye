@@ -173,9 +173,23 @@ static func _free_spot(world: Node3D, pos: Vector3) -> Vector3:
 				if absf(gap.dot(right)) < 1.5 and absf(gap.dot(up)) < 0.8:
 					free = false
 					break
+			if free and cam != null:
+				free = not _on_tag(world, cam, pos + off)
 			if free:
 				return off
 	return right * _side * 0.95
+
+
+## Nokta, başka bir seçkinin ad etiketinin üstüne düşüyor mu (ekran ölçüsüyle)
+static func _on_tag(world: Node3D, cam: Camera3D, at: Vector3) -> bool:
+	var s := cam.unproject_position(at)
+	for e in world.get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or not e.has_method("tag_rect"):
+			continue
+		var box: Rect2 = e.tag_rect(cam)
+		if box.has_area() and box.grow_individual(34.0, 20.0, 34.0, 30.0).has_point(s):
+			return true
+	return false
 
 
 ## Uçan hasar sayısı
@@ -191,7 +205,8 @@ static func number(world: Node3D, pos: Vector3, value: float, crit := false, col
 	l.pixel_size = 0.01
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.no_depth_test = true
-	l.render_priority = 5
+	l.render_priority = 9
+	l.outline_render_priority = 8   # koyu dış çizgi efektlerin üstünde kalsın; yoksa parlak zeminde sayı siliniyor
 	l.outline_size = 14
 	l.outline_modulate = Color(0.04, 0.03, 0.1, 1.0)
 	l.modulate = Color(1.0, 0.55, 0.2) if crit else Color(1.0, 0.92, 0.7)

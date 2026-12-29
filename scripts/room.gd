@@ -62,20 +62,34 @@ func _physics_process(delta: float) -> void:
                 _hold_attack(boss)
             if hud._card_t < 0.0 and not hero.frozen and (not is_instance_valid(hero2) or not hero2.frozen):
                 _waiting_for_intro = false
-    _soft_flash()
     _hold_minions(delta)
     super._physics_process(delta)
 
-# A hit still flashes for one frame. After that the glow stays low, so repeated
-# hits do not turn the whole body white and hide the warnings around it.
-const FLASH_CAP := 0.35
+# A hit lights the body up but keeps its own colours. This node runs after the
+# heroes strike and before the foes draw: hit-stop slows time, so even a single
+# full flash would hang on screen as a plain white body.
+class FlashCap extends Node:
+    const CAP := 0.24
+    var room
 
-func _soft_flash() -> void:
-    for foe in get_tree().get_nodes_in_group("enemies"):
-        if "_flash" in foe and foe._flash > FLASH_CAP:
-            foe._flash = FLASH_CAP
-    if is_instance_valid(boss) and "_flash" in boss and boss._flash > FLASH_CAP:
-        boss._flash = FLASH_CAP
+    func _physics_process(_delta: float) -> void:
+        for foe in get_tree().get_nodes_in_group("enemies"):
+            _limit(foe)
+        if is_instance_valid(room.boss):
+            _limit(room.boss)
+
+    func _limit(foe) -> void:
+        if "_flash" in foe and foe._flash > CAP:
+            foe._flash = CAP
+
+func _add_flash_cap() -> void:
+    var cap := FlashCap.new()
+    cap.room = self
+    add_child(cap)
+    var at: int = hero.get_index()
+    if is_instance_valid(hero2):
+        at = maxi(at, hero2.get_index())
+    move_child(cap, at + 1)
 
 # ROOM LOG: one line per finished chamber in user://oda_kaydi.jsonl. It stays on
 # the player's computer; testers may send it by hand.
@@ -165,4 +179,5 @@ func _finale() -> void:
 func _ready() -> void:
     add_child((preload("res://scripts/cues_legacy.gd") if GameData.legacy_cues else preload("res://scripts/cues.gd")).new())
     super._ready()
+    _add_flash_cap()
     _log_start()

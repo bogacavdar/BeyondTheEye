@@ -74,3 +74,29 @@ Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_018.md`. Düzeltmeler 0.19 ile yayımla
 On iki hükme de itiraz etmedi (`Fix13/work/astra_oyun/ASTRA_YANIT_018.md`). Görsel puan **8,5** (güven %85): okunabilirlik 7,1 → 8,4; efekt 7,5 → 8,7; arayüz 6,9 → 8,3; menüler 7,6 → 8,6. Yalnız kare gördü; oyunun akışını ve dengesini ölçmedi.
 
 Kalan üç notu: boss adı ve lütuf simgeleri açık zeminde silik (**Doğru**, arkalarına koyu şerit konuldu); parlak vuruşta ok zayıflıyor (**Kısmen doğru**, siluet ve halka yeri gösteriyor, dokunulmadı); kalabalık yakın dövüşte sayılar ile adlar hâlâ yaklaşıyor (**Doğru**, açık iş).
+
+## 29 Aralık 2026, üçüncü rapor (0.19, genel puan 8,2)
+
+Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_019.md`. 12 bölge, 12 boss, 12 evrim ve bütün menüler 0.19 ile baştan çekildi. Güven %79. Düzeltmeler kaynakta, henüz sürüm olarak yayımlanmadı.
+
+| # | Öneri | Hüküm | Neden | Yapılan |
+| --- | --- | --- | --- | --- |
+| 1 | Siluette duruş ve silah okunmuyor | **Kısmen doğru** | Yalnız giysi siluete giriyordu. Düşmanı saydamlaştırmak siluetin kullandığı derinlik bilgisini bozar. | Silah da siluete eklendi (`hero.gd`). |
+| 2 | Uyarılar üst üste biniyor | **Kısmen doğru** | Oklar "kaç" işaretinin kendisi, seyrekleştirilmez. | 3 ya da daha çok alan saldırısı beklerken geç düşecek olan soluklaşıyor (`cues.gd`). |
+| 3 | Vuruşta gövde bembeyaz | **Doğru** | Tek karelik parlama, vuruştaki ağır çekimde ekranda asılı kalıyordu. | Parlama tavanı 0,24; düşmanda değerin kendisinde (`enemy.gd`), boss'ta çizimden önce (`room.gd`). |
+| 4 | Ad etiketleri çakışıyor | **Doğru** | Eşik 70 pikseldi, etiket yaklaşık 200 piksel. | Gerçek etiket kutusu ölçülüyor; hasar sayısı etiketin üstüne açılmıyor (`enemy.gd`, `hit_fx.gd`). |
+| 5 | Arenalar benzer | **Ertelendi** | Biliniyor. | Yeni yol haritasında. |
+| 6 | Hasar sayısı parlak zeminde silik | **Doğru** (gruplama hariç, zaten var) | Koyu kontur efektlerin altında çiziliyordu. | Kontur efektlerin üstüne alındı (`hit_fx.gd`). |
+| 7 | Bilgi kartı daralsın | **Yanlış** | Kart kayıt başına bir kez, 6-7 sn çıkar. Botun kaydı her çekimde sıfırlandığı için her karede göründü. | Yapılmadı. Astra eleştirisini geri çekti. |
+| 8 | Menü hiyerarşisi | **Kısmen doğru** | Gök Kadranı'nda sütunlar zaten vardı. | Silah Sunağı'nda durum ve fiyat sağda ayrı sütun (`altar_ui.gd`). |
+| 9 | Erken oda süreleri | **Ölçülmeden değişmez** | Kanıt yalnız bot. | Yapılmadı. |
+
+### Astra'nın yanıtı
+
+Düzeltmelerle genel tahmini **8,5** (güven %70; `ASTRA_YANIT_019.md`). Akrep'te beyaz bir alan kaldığını söyledi: **Doğru.** Kum Altı saldırısı tek patlama yerine üst üste üç patlama koyuyordu; aynı hata ateş halkasında da vardı. İkisi de teke indi (`scorpio_boss.gd`). Hasar zaten tek sayılıyordu. Bu son düzeltmeyi Astra görmedi.
+
+Ekranın beyaz kalan payı, en kötü karede: Aslan odası %4,6 → %1,1; Akrep %4,9 → %1,7; Kova odasında %2'yi aşan kareler %25 → %4.
+
+Astra için yeni önlem: tekrar eden bir ipucunu kusur saymadan önce kaydın yeni olup olmadığını sor.
+
+Kalan: yoğun kalabalıkta iri düşman, sayılar ve efektler aynı noktada sıkışıyor; çok sayıda yeşil alan üst üste gelince sınırları zor ayrılıyor.

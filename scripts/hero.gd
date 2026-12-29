@@ -63,6 +63,7 @@ func _visibility(second: bool) -> void:
     xray.render_priority = 6
     m_navy.next_pass = xray
     m_navy2.next_pass = xray
+    _xray = xray
     var ring := MeshInstance3D.new()
     ring.name = "FootRing"
     var torus := TorusMesh.new()
@@ -129,9 +130,22 @@ func _tick_arrow(delta: float) -> void:
     _arrow.modulate.a = _cover
     _arrow.outline_modulate.a = _cover
 
+# The weapon joins the silhouette: it shows where the hidden hero is striking.
+var _xray: ShaderMaterial
+var _xray_on = null
+
+func _weapon_xray() -> void:
+    if _xray == null or not is_instance_valid(sword) or _xray_on == sword:
+        return
+    _xray_on = sword
+    for part in sword.find_children("*", "MeshInstance3D", true, false):
+        if part.material_overlay == null and not part.transparency > 0.0:
+            part.material_overlay = _xray
+
 # Bind the grip visually, keeping the original weapon angle and attack logic.
 func _process(delta: float) -> void:
     super._process(delta)
     _tick_arrow(delta)
+    _weapon_xray()
     if is_instance_valid(sword):
         sword.global_position = el_r.to_global(Vector3(0.0,-0.317,-0.02))

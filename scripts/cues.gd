@@ -154,6 +154,20 @@ func _ink(c: Color) -> Color:
     if c.a<=0.0 or c.s>=0.55: return c
     return Color.from_hsv(c.h if c.s>0.04 else 0.58,0.55,minf(c.v,0.86),c.a)
 
+# When several floor strikes are waiting at once, the later ones step back so
+# that the next one to land reads first. A lone strike never fades.
+const CROWD := 3
+const SOON := 0.55
+func _crowd():
+    var live:=[]
+    for mark in get_tree().get_nodes_in_group("bte_dash_marks"):
+        if mark.visible and mark.is_inside_tree(): live.append(mark)
+    for mark in live:
+        var left:float=mark.get_parent().delay-mark.get_parent()._t
+        var ghost:=1.0
+        if live.size()>=CROWD: ghost=lerpf(1.0,0.5,smoothstep(SOON,SOON+0.35,left))
+        mark.material_override.set_shader_parameter("ghost",ghost)
+
 func _gold(c: Color) -> bool:
     return Color(c.r,c.g,c.b,1.0).is_equal_approx(GOLD)
 
@@ -206,6 +220,7 @@ func _process(_delta):
     for mark in get_tree().get_nodes_in_group("bte_dash_marks"):
         var source=mark.get_parent()
         if source._t>=source.delay: mark.hide()
+    _crowd()
     for actor in get_tree().get_nodes_in_group("enemies"):
         if not "tele" in actor: continue
         var t:MeshInstance3D=actor.tele

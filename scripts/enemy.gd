@@ -56,7 +56,10 @@ var _face := Vector3.FORWARD
 var _knock := Vector3.ZERO
 const KNOCK_MAX := 13.0
 var _move := Vector3.ZERO
-var _flash := 0.0
+const FLASH_CAP := 0.24   # vuruşta gövde kendi renginde aydınlanır; ağır çekimde beyaz leke gibi asılı kalmasın
+var _flash := 0.0:
+	set(v):
+		_flash = minf(v, FLASH_CAP)
 var _t := 0.0
 var _bounds := 10.5
 var _cd := {}                  # saldırı adı -> kalan bekleme
@@ -4538,23 +4541,39 @@ func _affix_label() -> void:
 	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	lb.add_child(bg)
 	affix_lbl = lb
+	_tag_w = tw + 0.2
 
 
-## İki seçkin etiketi ekranda 70 px'ten yakınsa kahramana uzak olanın etiketi gizlenir (hale kalır)
+var _tag_w := 0.0
+
+
+## Ad etiketinin ekranda kapladığı kutu; etiket yoksa ya da gizliyse boş
+func tag_rect(cam: Camera3D, any := false) -> Rect2:
+	if affix_lbl == null or dead or (not any and not affix_lbl.visible):
+		return Rect2()
+	var c := affix_lbl.global_position
+	if cam.is_position_behind(c):
+		return Rect2()
+	var p := cam.unproject_position(c)
+	var w := cam.unproject_position(c + cam.global_transform.basis.x * _tag_w * 0.5).distance_to(p) * 2.0
+	var h := w * 0.3 / maxf(_tag_w, 0.3)
+	return Rect2(p - Vector2(w, h) * 0.5, Vector2(w, h))
+
+
+## İki seçkin etiketi ekranda çakışırsa kahramana uzak olanın etiketi gizlenir (hale kalır)
 func _tick_affix_label() -> void:
 	if affix_lbl == null or dead:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null or hero == null or not is_instance_valid(hero):
 		return
-	var my := cam.unproject_position(affix_lbl.global_position)
+	var my := tag_rect(cam, true).grow(4.0)
 	var my_d: float = global_position.distance_to(hero.global_position)
 	var show := true
 	for o in get_tree().get_nodes_in_group("enemies"):
 		if o == self or o.dead or o.get("affix_lbl") == null:
 			continue
-		var ol: Label3D = o.affix_lbl
-		if cam.unproject_position(ol.global_position).distance_to(my) < 70.0:
+		if my.intersects(o.tag_rect(cam, true)):
 			var od: float = o.global_position.distance_to(hero.global_position)
 			if od < my_d or (is_equal_approx(od, my_d) and o.get_instance_id() < get_instance_id()):
 				show = false
