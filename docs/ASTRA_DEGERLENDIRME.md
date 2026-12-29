@@ -77,7 +77,7 @@ Kalan üç notu: boss adı ve lütuf simgeleri açık zeminde silik (**Doğru**,
 
 ## 29 Aralık 2026, üçüncü rapor (0.19, genel puan 8,2)
 
-Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_019.md`. 12 bölge, 12 boss, 12 evrim ve bütün menüler 0.19 ile baştan çekildi. Güven %79. Düzeltmeler kaynakta, henüz sürüm olarak yayımlanmadı.
+Rapor: `Fix13/work/astra_oyun/ASTRA_OYUN_019.md`. 12 bölge, 12 boss, 12 evrim ve bütün menüler 0.19 ile baştan çekildi. Güven %79. Düzeltmeler 0.20 ile yayımlandı (29 Aralık).
 
 | # | Öneri | Hüküm | Neden | Yapılan |
 | --- | --- | --- | --- | --- |
