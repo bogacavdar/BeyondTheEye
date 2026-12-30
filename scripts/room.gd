@@ -95,7 +95,7 @@ func _add_flash_cap() -> void:
 # the player's computer; testers may send it by hand.
 const LOG_PATH := "user://oda_kaydi.jsonl"
 const LOG_MAX := 1000000
-var _log := {"hasar": 0, "savusturma": 0, "kacis": 0}
+var _log := {"hasar": 0, "savusturma": 0, "kacis": 0, "kusursuz": 0}
 var _log_t0 := 0
 var _log_hp := 0.0
 var _logged := false
@@ -108,6 +108,7 @@ func _log_start() -> void:
     hero.hurt.connect(func(): _log["hasar"] += 1)
     hero.parried.connect(func(): _log["savusturma"] += 1)
     hero.dodged.connect(func(_p): _log["kacis"] += 1)
+    hero.perfect_dodge.connect(func(): _log["kusursuz"] += 1)
 
 func _log_end(result: String) -> void:
     if _logged or is_rest or is_hidden or not is_instance_valid(hero):

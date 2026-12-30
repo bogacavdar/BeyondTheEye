@@ -656,6 +656,7 @@ class Corona extends Node3D:
 	var length := 11.0
 	var warn := 0.9
 	var life := 4.5
+	var _lanes: Array = []
 	var _t := 0.0
 	var _hit_cd := 0.0
 	var _mat: StandardMaterial3D
@@ -677,8 +678,11 @@ class Corona extends Node3D:
 			var pv := Node3D.new()
 			pv.rotation.y = TAU * float(i) / float(arms)
 			add_child(pv)
-			pv.add_child(m)
-			m.position = Vector3(0, 0.5, -length * 0.5 - 1.2)
+			m.queue_free()   # turuncu kutu yerine yerde akan alev kolu
+			var ln = load("res://scripts/cues.gd").lane(1.1, length, Color(1.0, 0.36, 0.12))
+			ln.position = Vector3(0, 0.1, -length * 0.5 - 1.2)
+			pv.add_child(ln)
+			_lanes.append(ln)
 
 	func _physics_process(delta: float) -> void:
 		_t += delta
@@ -688,6 +692,9 @@ class Corona extends Node3D:
 		global_position = Vector3(boss.global_position.x, 0.0, boss.global_position.z)
 		var live := _t >= warn
 		rotation.y += spin * delta * (1.0 if live else 0.15)
+		for ln in _lanes:
+			load("res://scripts/cues.gd").put(ln, "prog", clampf(_t / warn, 0.0, 1.0))
+			load("res://scripts/cues.gd").put(ln, "ghost", clampf((life - _t) / 0.3, 0.0, 1.0))
 		_mat.albedo_color.a = (0.85 if live else 0.15 + 0.15 * sin(_t * 25.0)) * (1.0 - clampf((_t - life + 0.3) / 0.3, 0.0, 1.0))
 		_hit_cd -= delta
 		if live and _hit_cd <= 0.0 and hero != null and is_instance_valid(hero) and not hero.dead:

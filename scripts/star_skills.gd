@@ -75,7 +75,7 @@ class Starfall extends Node3D:
 	var _done := false
 
 	func _ready() -> void:
-		_mark = load("res://scripts/star_skills.gd").ring(radius, Color(1.0, 0.8, 0.4, 0.8))
+		_mark = load("res://scripts/star_skills.gd").ring(radius, Color(0.62, 0.76, 1.0, 0.7))
 		_mark.position.y = 0.05
 		add_child(_mark)
 		var gm = load("res://scripts/star_skills.gd").glow_mat(col, 8.0)
@@ -110,7 +110,7 @@ class Starfall extends Node3D:
 			_done = true
 			var p := global_position
 			var n: int = load("res://scripts/star_skills.gd").hurt_area(get_tree(), p, radius, dmg, 6.0, true)
-			Fx.flash_light(p + Vector3(0, 1, 0), Color(1.0, 0.85, 0.5), 8.0, 8.0, 0.4)
+			Fx.flash_light(p + Vector3(0, 1, 0), Color(0.75, 0.85, 1.0), 7.0, 8.0, 0.4)
 			Fx.shake(0.4)
 			if n > 0:
 				Fx.hitstop(0.06)
@@ -169,9 +169,7 @@ class LightWave extends Node3D:
 				Fx.hitstop(0.03)
 				Sfx.play("hit", -6.0, 0.1, 30)
 		var fade := 1.0 - clampf((_dist - max_dist * 0.7) / (max_dist * 0.3), 0.0, 1.0)
-		var wm := _mesh.material_override as StandardMaterial3D
-		if wm != null:
-			wm.albedo_color.a = fade
+		_mesh.material_override.set_shader_parameter("gain", fade)
 		if _dist >= max_dist:
 			queue_free()
 
@@ -707,17 +705,15 @@ class Arrow extends Node3D:
 	func _ready() -> void:
 		var lib = load("res://scripts/star_skills.gd")
 		var shaft := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(0.05, 0.05, 0.8 if not heavy else 1.2) * (2.2 if big else 1.0)
-		shaft.mesh = b
+		# ince, iki ucu sivri ışık oku (eskiden kutu gövde ve ucunda sarı top)
+		shaft.mesh = load("res://scripts/hit_fx.gd").shard_mesh()
+		shaft.scale = Vector3(0.075, 0.075, 1.25 if not heavy else 1.8) * (2.0 if big else 1.0)
 		shaft.material_override = lib.glow_mat(col.lerp(Color.WHITE, 0.3), 4.0 if not heavy else 7.0)
 		add_child(shaft)
 		var tip := MeshInstance3D.new()
-		var s := SphereMesh.new()
-		s.radius = (0.08 if not heavy else 0.14) * (2.6 if big else 1.0)
-		s.height = s.radius * 2.0
-		tip.mesh = s
-		tip.material_override = lib.glow_mat(Color(1.0, 0.95, 0.8), 6.0)
+		tip.mesh = shaft.mesh
+		tip.scale = Vector3(0.17, 0.05, 0.42) * (2.0 if big else 1.0)
+		tip.material_override = lib.glow_mat(col.lerp(Color.WHITE, 0.75), 3.0)
 		tip.position = Vector3(0, 0, -0.42 if not heavy else -0.62)
 		add_child(tip)
 		var l := OmniLight3D.new()

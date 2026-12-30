@@ -151,23 +151,9 @@ static func ascend(parent: Node3D, pos: Vector3, c: Color, size := 1.0) -> void:
 static func ring_wave(parent: Node3D, pos: Vector3, c: Color, radius := 3.0, dur := 0.35) -> void:
 	if parent == null or not is_instance_valid(parent):
 		return
-	var t := TorusMesh.new()
-	t.inner_radius = 0.92
-	t.outer_radius = 1.0
-	t.rings = 64
-	t.ring_segments = 4
-	var mi := MeshInstance3D.new()
-	mi.mesh = t
-	var m := _add_mat(c, 1.5)
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi: MeshInstance3D = load("res://scripts/slash_fx.gd").make(0.0, TAU, radius * 0.25, radius, c, dur)
 	parent.add_child(mi)
 	mi.global_position = Vector3(pos.x, maxf(pos.y, 0.1), pos.z)
-	mi.scale = Vector3(0.3, 0.15, 0.3)
-	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(radius, 0.15, radius), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(m, "albedo_color:a", 0.0, dur)
-	tw.chain().tween_callback(mi.queue_free)
 
 
 ## Kamerada kısa yakınlaşma (FOV)

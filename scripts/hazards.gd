@@ -282,11 +282,13 @@ class Shot extends Node3D:
 		top_level = true
 		var m := MeshInstance3D.new()
 		var s := SphereMesh.new()
-		s.radius = size
-		s.height = size * 2.0
+		s.radius = size * 0.8
+		s.height = size * 1.6
 		m.mesh = s
-		m.material_override = Fx.emissive(col, 4.0)
+		m.material_override = Fx.emissive(col, 1.5)   # 4,0 rengi beyaza patlatıyordu
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(m)
+		load("res://scripts/skill_fx.gd").trail(self, col, 16, size * 0.5, 0.28)
 
 	func _physics_process(delta: float) -> void:
 		_t += delta

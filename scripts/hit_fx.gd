@@ -24,84 +24,138 @@ static func _target_near(world: Node3D, pos: Vector3):
 			best = e
 	return best
 
-static var _star_mat: StandardMaterial3D
-static var _streak_mat: StandardMaterial3D
-static var _streak_mesh: BoxMesh
+static var _cut_tex: ImageTexture
+static var _shard: ArrayMesh
 
 
-static func _mats() -> void:
-	if _star_mat != null:
-		return
-	_star_mat = StandardMaterial3D.new()
-	_star_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_star_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_star_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_star_mat.no_depth_test = true
-	_star_mat.albedo_color = Color(1.0, 0.95, 0.8, 1.0)
-	_streak_mat = StandardMaterial3D.new()
-	_streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_streak_mat.albedo_color = Color(1.0, 0.92, 0.7)
-	_streak_mat.emission_enabled = true
-	_streak_mat.emission = Color(1.0, 0.85, 0.5)
-	_streak_mat.emission_energy_multiplier = 6.0
-	_streak_mesh = BoxMesh.new()
-	_streak_mesh.size = Vector3(0.035, 0.035, 0.5)
+## İki ucu sivri, boyu 1 m olan ince kırık (z ekseninde)
+static func shard_mesh() -> ArrayMesh:
+	if _shard != null:
+		return _shard
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var f := Vector3(0, 0, -0.35)
+	var b := Vector3(0, 0, 0.65)
+	var c := [Vector3(0.5, 0, 0), Vector3(0, 0.5, 0), Vector3(-0.5, 0, 0), Vector3(0, -0.5, 0)]
+	for i in 4:
+		var p: Vector3 = c[i]
+		var q: Vector3 = c[(i + 1) % 4]
+		for v in [f, q, p, b, p, q]:
+			st.set_normal(((p + q) * 0.5).normalized())
+			st.add_vertex(v)
+	_shard = st.commit()
+	return _shard
+
+
+## Kesik parıltısı: ortası dolgun, uçlara doğru iğne gibi incelen ışık
+static func _cut_texture() -> ImageTexture:
+	if _cut_tex != null:
+		return _cut_tex
+	var img := Image.create(128, 32, false, Image.FORMAT_RGBA8)
+	for y in 32:
+		for x in 128:
+			var u := absf((float(x) + 0.5) / 64.0 - 1.0)
+			var v := absf((float(y) + 0.5) / 16.0 - 1.0)
+			var w := pow(1.0 - u, 1.5)
+			var core := clampf(1.0 - v / maxf(w * 0.42, 0.02), 0.0, 1.0)
+			var halo := clampf(1.0 - v / maxf(w, 0.02), 0.0, 1.0)
+			img.set_pixel(x, y, Color(1, 1, 1, clampf(core * 1.4 + halo * halo * 0.4, 0.0, 1.0) * smoothstep(0.0, 0.12, 1.0 - u)))
+	_cut_tex = ImageTexture.create_from_image(img)
+	return _cut_tex
+
+
+## Vuruşun rengi: lütuf elementi varsa onun rengi, yoksa ay ışığı
+static func hit_col() -> Color:
+	var E = load("res://scripts/elements.gd")
+	var el := String(GameData.hero_el)
+	if el != "" and E.INFO.has(el):
+		return Color(E.INFO[el]["col"])
+	return Color(0.72, 0.82, 1.0)
+
+
+static func _glow(c: Color, add := false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	if add:
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = c
+	return m
 
 
 ## Vuruş noktasında patlama. dir: vuruşun yönü (düşmana doğru)
 static func impact(world: Node3D, pos: Vector3, dir: Vector3, color: Color, big := false) -> void:
 	if world == null or not is_instance_valid(world):
 		return
-	_mats()
 	# Adım 16: vurulan düşmanın/boss'un malzeme parçacığı (en yakın hedef; boss dosyalarına dokunmadan)
 	if ImpactFx.on():
 		ImpactFx.hit(world, _target_near(world, pos), pos, dir, big)
+	# oyundaki genel sarı vuruş rengi yerine kahramanın kendi rengi; özel renkler (kalkan, ayna, gül) korunur
+	var warm: bool = color.r > 0.95 and color.g > 0.7 and color.b < 0.72
+	var c: Color = hit_col() if warm else color
 	var root := Node3D.new()
 	world.add_child(root)
 	root.global_position = pos
-	# kameraya dönük dört kollu yıldız parlaması
-	var star := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(1.0, 1.0)
-	star.mesh = q
-	var sm := _star_mat.duplicate() as StandardMaterial3D
-	sm.albedo_color = Color(lerp(1.0, color.r, 0.7), lerp(1.0, color.g, 0.7), lerp(1.0, color.b, 0.7), 0.7)
-	sm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	sm.albedo_texture = _star_texture()
-	star.material_override = sm
-	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	root.add_child(star)
-	var s0 := 0.6 if not big else 1.1
-	star.scale = Vector3.ONE * s0 * 0.4
-	var tw := star.create_tween().set_parallel(true)
-	tw.tween_property(star, "scale", Vector3.ONE * s0 * 1.6, 0.14).set_ease(Tween.EASE_OUT)
-	tw.tween_property(sm, "albedo_color:a", 0.0, 0.16).set_delay(0.04)
-	# vuruş yönünde fırlayan ışık çizgileri
-	var n := 5 if not big else 9
+	var cam := world.get_viewport().get_camera_3d()
 	var d := dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	# 1) kesik parıltısı: kameraya dönük, vuruş yönünü çaprazlayan iki ışık iğnesi
+	if cam != null:
+		var cb := cam.global_transform.basis.orthonormalized()
+		var across := atan2(d.dot(cb.y), d.dot(cb.x)) + PI * 0.5
+		var tilt := randf_range(0.35, 0.75) * (1.0 if randf() < 0.5 else -1.0)
+		for i in 2:
+			var cut := MeshInstance3D.new()
+			var q := QuadMesh.new()
+			var ln := (1.9 if i == 0 else 1.0) * (1.65 if big else 1.0)
+			q.size = Vector2(ln, ln * (0.17 if i == 0 else 0.13))
+			cut.mesh = q
+			var cm := _glow(c.lerp(Color.WHITE, 0.72), true)
+			cm.albedo_texture = _cut_texture()
+			cm.no_depth_test = true
+			cm.render_priority = 5
+			cut.material_override = cm
+			cut.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.add_child(cut)
+			cut.global_basis = cb * Basis(Vector3(0, 0, 1), across + (tilt if i == 0 else tilt - 1.45))
+			cut.scale = Vector3(0.45, 1.5, 1.0)
+			var dur := 0.13 if not big else 0.19
+			var tw := cut.create_tween().set_parallel(true)
+			tw.tween_property(cut, "scale", Vector3(1.25, 0.15, 1.0), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+			tw.tween_property(cm, "albedo_color:a", 0.0, dur * 0.5).set_delay(dur * 0.5)
+	# 2) vuruş yönünde fırlayan sivri kırıklar
+	var sm := _glow(c.lerp(Color.WHITE, 0.45))
+	var n := 5 if not big else 10
 	for i in n:
 		var sk := MeshInstance3D.new()
-		sk.mesh = _streak_mesh
-		sk.material_override = _streak_mat
+		sk.mesh = shard_mesh()
+		sk.material_override = sm
 		sk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		root.add_child(sk)
-		var spread := Vector3(randf_range(-0.7, 0.7), randf_range(-0.3, 0.6), randf_range(-0.7, 0.7))
-		var v := (d + spread).normalized()
+		var v := (d + Vector3(randf_range(-0.6, 0.6), randf_range(-0.15, 0.6), randf_range(-0.6, 0.6))).normalized()
 		sk.look_at(sk.global_position + v, Vector3.UP if absf(v.y) < 0.95 else Vector3.RIGHT)
-		var dist := randf_range(0.6, 1.3) * (1.4 if big else 1.0)
+		var ln := randf_range(0.35, 0.75) * (1.5 if big else 1.0)
+		sk.scale = Vector3(0.07, 0.07, ln)
 		var st := sk.create_tween().set_parallel(true)
-		st.tween_property(sk, "position", v * dist, 0.16).set_ease(Tween.EASE_OUT)
-		st.tween_property(sk, "scale", Vector3(0.2, 0.2, 0.1), 0.16).set_ease(Tween.EASE_IN)
+		var far := randf_range(0.9, 1.9) * (1.5 if big else 1.0)
+		var life := randf_range(0.16, 0.26)
+		st.tween_property(sk, "position", v * far, life).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUART)
+		st.tween_property(sk, "scale", Vector3(0.012, 0.012, ln * 0.5), life).set_ease(Tween.EASE_IN)
 	var l := OmniLight3D.new()
-	l.light_color = color
-	l.light_energy = 1.4 if not big else 2.6   # açık renkli gövdeyi beyaza patlatmasın
+	l.light_color = c.lerp(Color.WHITE, 0.3)
+	l.light_energy = 1.2 if not big else 2.4   # açık renkli gövdeyi beyaza patlatmasın
 	l.omni_range = 3.0 if not big else 5.0
 	root.add_child(l)
-	var lt := l.create_tween()
-	lt.tween_property(l, "light_energy", 0.0, 0.15)
+	l.create_tween().tween_property(l, "light_energy", 0.0, 0.15)
 	var end := root.create_tween()
-	end.tween_interval(0.3)
+	end.tween_interval(0.35)
 	end.tween_callback(root.queue_free)
+
+
+## Kritik sayı: vuruş renginin açık hâli (turuncu yerine)
+static func crit_col() -> Color:
+	return hit_col().lerp(Color.WHITE, 0.35)
 
 
 ## Aynı hedefe art arda gelen vuruşlar tek sayıda toplanır (üst üste binen sayılar okunmuyordu)
@@ -127,7 +181,7 @@ static func _merge(world: Node3D, pos: Vector3, value: float, crit: bool, col: C
 		l.text = str(int(round(r[2]))) + ("!" if r[6] else "")
 		l.font_size = 64 if r[6] else 50
 		if crit:
-			l.modulate = Color(1.0, 0.55, 0.2)
+			l.modulate = crit_col()
 			if col.a > 0.0:
 				l.modulate = col
 		if r[5] != null and r[5].is_valid():
@@ -209,7 +263,7 @@ static func number(world: Node3D, pos: Vector3, value: float, crit := false, col
 	l.outline_render_priority = 8   # koyu dış çizgi efektlerin üstünde kalsın; yoksa parlak zeminde sayı siliniyor
 	l.outline_size = 14
 	l.outline_modulate = Color(0.04, 0.03, 0.1, 1.0)
-	l.modulate = Color(1.0, 0.55, 0.2) if crit else Color(1.0, 0.92, 0.7)
+	l.modulate = crit_col() if crit else Color(0.97, 0.96, 0.93)
 	if col.a > 0.0:
 		l.modulate = col
 	world.add_child(l)
@@ -218,24 +272,3 @@ static func number(world: Node3D, pos: Vector3, value: float, crit := false, col
 	if value > 0.0:
 		var now := Time.get_ticks_msec()
 		_live.append([l, pos, value, now, now, tw, crit])
-
-
-## Yumuşak dört kollu yıldız dokusu (bir kez üretilir)
-static var _tex: ImageTexture
-static func _star_texture() -> ImageTexture:
-	if _tex != null:
-		return _tex
-	var sz := 64
-	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
-	for y in sz:
-		for x in sz:
-			var u := (float(x) + 0.5) / float(sz) * 2.0 - 1.0
-			var v := (float(y) + 0.5) / float(sz) * 2.0 - 1.0
-			var r := sqrt(u * u + v * v)
-			var core := clampf(1.0 - r * 2.2, 0.0, 1.0)
-			var arm_h := clampf(1.0 - absf(v) * 14.0, 0.0, 1.0) * clampf(1.0 - absf(u), 0.0, 1.0)
-			var arm_v := clampf(1.0 - absf(u) * 14.0, 0.0, 1.0) * clampf(1.0 - absf(v), 0.0, 1.0)
-			var a := clampf(core * core + arm_h + arm_v, 0.0, 1.0)
-			img.set_pixel(x, y, Color(1, 1, 1, a))
-	_tex = ImageTexture.create_from_image(img)
-	return _tex

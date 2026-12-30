@@ -4907,7 +4907,11 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 
 
 ## Yöne duyarlı vuruş tepkisi (yalnız görüntü): iri düşman yerinde ezilir ve az esner; hafif düşman darbe yönünde savrulur.
+var _tremble_until := 0
+var _tremble := 0.0
 func _react(dir: Vector3, strong: bool) -> void:
+	_tremble_until = Time.get_ticks_msec() + (170 if strong else 95)
+	_tremble = (0.11 if strong else 0.06) * size_k
 	_flinch = 1.0 if strong else 0.6
 	_flinch_dir = Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.ZERO
 	var heavy_body := kind == "brute" or size_k >= 1.3
@@ -4926,7 +4930,7 @@ func _react(dir: Vector3, strong: bool) -> void:
 
 
 func _stardust(p: Vector3, dir: Vector3, n: int) -> void:
-	var m: StandardMaterial3D = Fx.emissive(Color(1.0, 0.92, 0.65), 5.0)
+	var m: StandardMaterial3D = Fx.emissive(HitFx.hit_col().lerp(Color.WHITE, 0.4), 2.5)
 	var s := SphereMesh.new()
 	s.radius = 0.035
 	s.height = 0.07
@@ -4975,7 +4979,9 @@ func _reflect_instant(d: float, dir: Vector3) -> void:
 		return
 	var v := d * 0.10
 	_beam(mp, hero.global_position + Vector3(0, 1.0, 0))
+	hero.soft_hit = true   # kendi vuruşunun yansıması, kaçılan bir saldırı değil
 	var res: String = hero.take_damage(v, -dir, false)
+	hero.soft_hit = false
 	if res == "hit":
 		reflect_feedback(hero, v)
 
@@ -5051,7 +5057,7 @@ func _shatter_mirror(dir: Vector3) -> void:
 
 
 func _shards(p: Vector3, dir: Vector3, n: int) -> void:
-	var m: StandardMaterial3D = Fx.mat(Color(0.95, 0.78, 0.35), 1.0, 0.25)
+	var m: StandardMaterial3D = Fx.mat(HitFx.hit_col().lerp(Color(0.8, 0.8, 0.86), 0.5), 0.8, 0.3)
 	var b := BoxMesh.new()
 	b.size = Vector3(0.06, 0.02, 0.1)
 	Fx._burst(p, (dir + Vector3(0, 0.8, 0)).normalized(), n, m, b, 3.0, 6.5, 40.0, -18.0, 0.8, 0.6, 1.3, true)
@@ -5085,7 +5091,7 @@ func _die(dir: Vector3) -> void:
 		get_parent().add_child(eb)
 		eb.global_position = Vector3(global_position.x, 0.0, global_position.z)
 	Sfx.play_at(global_position, "coin", -10.0, 0.1, 0, 0.9)
-	Fx.hitstop(0.045)
+	Fx.hitstop(0.085)   # öldüren darbe hissedilsin
 	killed.emit(self)
 	if ImpactFx.on():
 		# Adım 16: dört ölüm türü (parçalanma, dağılma, savrulma, çöküş); son vuruşun yönü okunur. Ölü beden kimsenin önünü kesmez.
@@ -5456,6 +5462,10 @@ func _animate(delta: float) -> void:
 	if state != "spawn":
 		vis.position.y = lerpf(vis.position.y, hover - _sink + py, minf(20.0 * delta, 1.0)) if absf(_sink) < 0.001 else hover - _sink
 		vis.position.x = sin(_t * 55.0) * shake
+		# vuruş durağında yalnız kurban titrer: oyun donmuşken darbenin gücü onda okunur (gerçek saatle ölçülür)
+		var tr := _tremble_until - Time.get_ticks_msec()
+		if tr > 0:
+			vis.position.x += (1.0 if (tr / 16) % 2 == 0 else -1.0) * _tremble * clampf(float(tr) / 90.0, 0.25, 1.0)
 		if not (state == "windup" and nm == "ramcharge"):
 			vis.position.z = lerpf(vis.position.z, 0.0, sp)
 	if state != "act" and _sink != 0.0:
@@ -5723,7 +5733,7 @@ class Fireball extends Node3D:
 	var _tick := 0.0
 	var _orb: MeshInstance3D
 	var _ring: MeshInstance3D
-	var _pool_mat: StandardMaterial3D
+	var _spot: MeshInstance3D
 
 	func _ready() -> void:
 		add_to_group("enemy_shot")
@@ -5731,6 +5741,10 @@ class Fireball extends Node3D:
 		_ring = load("res://scripts/star_skills.gd").ring(radius, Color(1.0, 0.15, 0.1, 0.9))
 		add_child(_ring)
 		_ring.global_position = to + Vector3(0, 0.06, 0)
+		_ring.hide()
+		_spot = load("res://scripts/cues.gd").disc(radius, Color(1.0, 0.1, 0.18))
+		add_child(_spot)
+		_spot.global_position = to + Vector3(0, 0.083, 0)
 		_orb = MeshInstance3D.new()
 		var s := SphereMesh.new()
 		s.radius = 0.25
@@ -5755,13 +5769,13 @@ class Fireball extends Node3D:
 			var p := from.lerp(to, k)
 			p.y = lerpf(from.y, 0.3, k) + sin(k * PI) * 3.2
 			_orb.global_position = p
-			_ring.scale = Vector3(0.4 + 0.6 * k, 0.1, 0.4 + 0.6 * k)
+			load("res://scripts/cues.gd").put(_spot, "prog", k)
 			if k >= 1.0:
 				_land()
 			return
 		_tick -= delta
 		var life := _t - flight
-		_pool_mat.albedo_color.a = 0.55 * (1.0 - clampf((life - pool_time + 0.4) / 0.4, 0.0, 1.0))
+		load("res://scripts/cues.gd").put(_spot, "ghost", 1.0 - clampf((life - pool_time + 0.4) / 0.4, 0.0, 1.0))
 		if _tick <= 0.0:
 			_tick = 0.5
 			_hurt(radius * 0.8, pool_dmg)
@@ -5780,20 +5794,11 @@ class Fireball extends Node3D:
 		Sfx.play("boom", -13.0, 0.15, 30, 1.5)
 		_hurt(radius, dmg)
 		# yerde yanan alev birikintisi
-		var pool := MeshInstance3D.new()
-		var c := CylinderMesh.new()
-		c.top_radius = radius * 0.8
-		c.bottom_radius = radius * 0.8
-		c.height = 0.02
-		pool.mesh = c
-		_pool_mat = StandardMaterial3D.new()
-		_pool_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_pool_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_pool_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_pool_mat.albedo_color = Color(1.0, 0.35, 0.08, 0.55)
-		pool.material_override = _pool_mat
-		add_child(pool)
-		pool.global_position = to + Vector3(0, 0.05, 0)
+		_spot.queue_free()
+		_spot = load("res://scripts/cues.gd").disc(radius * 0.8, Color(1.0, 0.36, 0.12))
+		add_child(_spot)
+		_spot.global_position = to + Vector3(0, 0.083, 0)
+		load("res://scripts/cues.gd").put(_spot, "prog", 1.0)
 		var fire := CPUParticles3D.new()
 		fire.amount = 18
 		fire.lifetime = 0.6
@@ -5804,8 +5809,8 @@ class Fireball extends Node3D:
 		fire.initial_velocity_min = 0.5
 		fire.initial_velocity_max = 1.2
 		var sm := SphereMesh.new()
-		sm.radius = 0.08
-		sm.height = 0.16
+		sm.radius = 0.035
+		sm.height = 0.07
 		fire.mesh = sm
 		var fm := StandardMaterial3D.new()
 		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -5833,11 +5838,16 @@ class EmberBurst extends Node3D:
 	var _t := 0.0
 	var _ring: MeshInstance3D
 	var _core: MeshInstance3D
+	var _spot: MeshInstance3D
 
 	func _ready() -> void:
 		_ring = load("res://scripts/star_skills.gd").ring(radius, Color(1.0, 0.25, 0.08, 0.9))
 		add_child(_ring)
 		_ring.position.y = 0.06
+		_ring.hide()
+		_spot = load("res://scripts/cues.gd").disc(radius, Color(1.0, 0.36, 0.12))
+		_spot.position.y = 0.083
+		add_child(_spot)
 		_core = MeshInstance3D.new()
 		var s := SphereMesh.new()
 		s.radius = 0.18
@@ -5854,7 +5864,7 @@ class EmberBurst extends Node3D:
 		_t += delta
 		var k := clampf(_t / fuse, 0.0, 1.0)
 		_core.scale = Vector3.ONE * (1.0 + k * 1.5 + sin(_t * 30.0) * 0.2 * k)
-		_ring.scale = Vector3(0.3 + 0.7 * k, 0.1, 0.3 + 0.7 * k)
+		load("res://scripts/cues.gd").put(_spot, "prog", k)
 		if _t >= fuse:
 			var ex = load("res://scripts/slash_fx.gd").make(0.0, TAU, 0.2, radius, Color(1.0, 0.45, 0.12), 0.3)
 			get_parent().add_child(ex)
@@ -6013,19 +6023,12 @@ class WindBlade extends Node3D:
 	func _ready() -> void:
 		add_to_group("enemy_shot")
 		top_level = true
+		# dönen iki hilal ağız (eskiden düz bir halka)
 		_blade = MeshInstance3D.new()
-		var t := TorusMesh.new()
-		t.inner_radius = 0.38
-		t.outer_radius = 0.5
-		t.rings = 24
-		_blade.mesh = t
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		m.albedo_color = Color(0.7, 0.9, 1.0, 0.9)
-		_blade.material_override = m
-		_blade.scale = Vector3(1.0, 0.25, 1.0)
+		for k in 2:
+			var cr := SlashFx.make(-1.15, 1.15, 0.2, 0.62, Color(0.6, 0.88, 1.0), 99.0)
+			cr.rotation.y = PI * float(k)
+			_blade.add_child(cr)
 		add_child(_blade)
 
 	func _physics_process(delta: float) -> void:
@@ -6070,32 +6073,20 @@ class TideWave extends Node3D:
 	var dmg := 14.0
 	var _d := 0.0
 	var _hit := false
-	var _mat: StandardMaterial3D
+	var _crests: Array = []
 	var _wall: MeshInstance3D
 
 	func _ready() -> void:
 		top_level = true
+		# kabaran hilal dalga: üst üste üç yay (eskiden beyaz kapaklı mavi kutu)
 		_wall = MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(width, 1.2, 0.6)
-		_wall.mesh = b
-		_mat = StandardMaterial3D.new()
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.55)
-		_wall.material_override = _mat
-		_wall.position.y = 0.6
 		add_child(_wall)
-		var foam := MeshInstance3D.new()
-		var fb := BoxMesh.new()
-		fb.size = Vector3(width, 0.15, 0.7)
-		foam.mesh = fb
-		var fm := StandardMaterial3D.new()
-		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.albedo_color = Color(0.95, 1.0, 1.0)
-		foam.material_override = fm
-		foam.position.y = 1.25
-		add_child(foam)
+		var rr := width / 1.6
+		for i in 3:
+			var cr := SlashFx.make(-0.95, 0.95, rr * 0.45, rr * (1.0 - 0.07 * float(i)), Color(0.22, 0.62, 0.95), 99.0)
+			cr.position = Vector3(0, 0.18 + 0.38 * float(i), rr * 0.95)
+			_wall.add_child(cr)
+			_crests.append(cr)
 		look_at(global_position + dir, Vector3.UP)
 		Sfx.play("dash", -6.0, 0.05, 0, 0.5)
 
@@ -6114,7 +6105,9 @@ class TideWave extends Node3D:
 					_hit = true
 					if hero.has_method("apply_pull"):
 						hero.apply_pull(hero.global_position + dir * 3.0, 11.0, 0.25)
-		_mat.albedo_color.a = 0.55 * (1.0 - clampf((_d - travel + 2.0) / 2.0, 0.0, 1.0))
+		for cr in _crests:
+			if is_instance_valid(cr):
+				cr.material_override.set_shader_parameter("gain", 1.0 - clampf((_d - travel + 2.0) / 2.0, 0.0, 1.0))
 		if _d >= travel:
 			queue_free()
 
@@ -6182,22 +6175,27 @@ class SunBeam extends Node3D:
 	var width := 1.1
 	var dmg := 14.0
 	var _t := 0.0
+	var _trace: MeshInstance3D
 	var _mat: StandardMaterial3D
 
 	func _ready() -> void:
 		top_level = true
 		var bm := MeshInstance3D.new()
-		var b := BoxMesh.new()
-		b.size = Vector3(width, 2.4, length)
-		bm.mesh = b
+		# yerde parlayan iz + üstünde iki ucu incelen ışık çekirdeği (eskiden sarı bir kutuydu)
+		_trace = load("res://scripts/cues.gd").lane(width, length, Color(1.0, 0.72, 0.36))
+		_trace.position = Vector3(0, 0.1, -length * 0.5)
+		load("res://scripts/cues.gd").put(_trace, "flash", 1.0)
+		add_child(_trace)
+		bm.mesh = load("res://scripts/hit_fx.gd").shard_mesh()
+		bm.scale = Vector3(width * 0.55, width * 0.55, length)
 		_mat = StandardMaterial3D.new()
 		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_mat.albedo_color = Color(1.0, 0.85, 0.45, 0.9)
+		_mat.albedo_color = Color(1.0, 0.88, 0.68, 0.7)
 		bm.material_override = _mat
 		bm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		bm.position = Vector3(0, 1.2, -length * 0.5)
+		bm.position = Vector3(0, 1.1, -length * 0.62)
 		add_child(bm)
 		look_at(global_position + dir, Vector3.UP)
 		Sfx.play("boom", -12.0, 0.1, 0, 2.4)
@@ -6212,7 +6210,8 @@ class SunBeam extends Node3D:
 
 	func _process(delta: float) -> void:
 		_t += delta
-		_mat.albedo_color.a = 0.9 * (1.0 - _t / 0.35)
+		_mat.albedo_color.a = 0.7 * (1.0 - _t / 0.35)
+		load("res://scripts/cues.gd").put(_trace, "flash", clampf(1.0 - _t / 0.35, 0.001, 1.0))
 		scale.x = 1.0 - _t * 1.5
 		if _t >= 0.35:
 			queue_free()

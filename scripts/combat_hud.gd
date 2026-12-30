@@ -165,9 +165,9 @@ func _text_keys(s: String, pos: Vector2, fsize: int, col: Color, keys: Array) ->
         return
     if not prompt.is_empty(): return
     if GameData.lang=="tr":
-        s=s.replace("parry","savuştur").replace("altın uyarılar","çift çizgi").replace("kızıl uyarılar","kesikli çizgi")
+        s=s.replace("parry","savuştur").replace("altın uyarılar","çift altın çizgi").replace("kızıl uyarılar","kızıl alan")
     else:
-        s=s.replace("gold warnings","double line").replace("red warnings","dashed line")
+        s=s.replace("gold warnings","double gold line").replace("red warnings","red area")
     var fs:=22
     while _width(s,fs)>size.x-80 and fs>14: fs-=1
     var w:=_width(s,fs)+42

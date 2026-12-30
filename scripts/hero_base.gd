@@ -12,6 +12,7 @@ signal hurt
 signal died
 signal parried
 signal dodged(parryable: bool)
+signal perfect_dodge   # kızıl saldırıdan son anda kaçıldı (perfect_dodge.gd)
 signal swung(aim: Vector3, rng: float, half_arc: float)   # Adım 18: sönük yıldız vuruşu duyar (düşman listesine girmez)   # atılma dokunulmazlığı sırasında gelen saldırı boşa çıktı (öğretici)
 
 const Weapons = preload("res://scripts/celestial_weapons.gd")
@@ -24,6 +25,7 @@ const Stats = preload("res://scripts/hero_stats.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const Retro = preload("res://scripts/retro.gd")
 const WBoons = preload("res://scripts/weapon_boons.gd")
+const Perfect = preload("res://scripts/perfect_dodge.gd")
 
 const BASE_HP := 100.0
 const SPRINT_MULT := 1.6
@@ -128,6 +130,13 @@ var dash_max := 1              # en çok atılma hakkı: 1 + İkiz Atılma (hari
 var dash_cd_full := 3.0        # son hesaplanan tam bekleme süresi (HUD)
 var _dash_refill := 0.0
 var _dash_from := Vector3.ZERO
+# ---- kusursuz kaçış
+var soft_hit := false          # şu an gelen hasar yerde kalan alandan ya da yansımadan: kusursuz kaçış saymaz
+var _dodge_marks: Array = []   # atılma başlarken içinde durulan kızıl işaretler
+var _since_dash := 9.0
+var _perfect_done := true      # bu atılmanın ödülü verildi mi
+var _perfect_t := 0.0          # >0 iken sonraki saldırı güçlü
+var _perfect_swing := false    # şu an çözülen saldırı güçlü mü
 
 
 func _ready() -> void:
@@ -475,6 +484,8 @@ func _physics_process(delta: float) -> void:
 	_combo_reset -= delta
 	_crit_buff_t -= delta
 	_dash_win -= delta
+	_perfect_t -= delta
+	_tick_perfect(delta)
 	combo_pop = maxf(combo_pop - delta * 4.0, 0.0)
 	if combo_t > 0.0:
 		combo_t -= delta
@@ -572,7 +583,7 @@ func _physics_process(delta: float) -> void:
 				velocity = _steer(velocity, move * spd_now, delta)
 
 	velocity.y = 0.0
-	trail.emitting = dash_t > 0.0 or sprinting
+	trail.emitting = dash_t > 0.0 or sprinting or _perfect_t > 0.0
 	var _pv := Vector3.ZERO
 	if _pull_t > 0.0 and dash_t <= 0.0:
 		_pull_t -= delta
@@ -722,7 +733,41 @@ func _start_dash(dir: Vector3) -> void:
 	_dash_if = DASH_TIME + 0.08
 	last_dash_t = Time.get_ticks_msec() / 1000.0
 	_dash_hits.clear()
+	_dodge_marks = Perfect.threats(get_tree(), global_position)
+	_since_dash = 0.0
+	_perfect_done = false
 	Sfx.play("dash", -10.0)
+
+
+## Atıldığın yerdeki kızıl işaret pencere içinde vurduysa, alandan çıkmış olman da kusursuz kaçıştır
+func _tick_perfect(delta: float) -> void:
+	if _perfect_done:
+		return
+	_since_dash += delta
+	if dead or _since_dash > Perfect.WINDOW + 0.02:
+		_perfect_done = true
+		_dodge_marks = []
+	elif Perfect.fired(_dodge_marks, _since_dash):
+		_on_perfect()
+
+
+## KUSURSUZ KAÇIŞ: kısa ağır çekim, atılma hakkı geri gelir, sonraki saldırı güçlü
+func _on_perfect() -> void:
+	_perfect_done = true
+	_dodge_marks = []
+	_perfect_t = Perfect.PRIMED
+	dash_charges = mini(dash_charges + 1, dash_max)
+	if dash_charges >= dash_max:
+		_dash_refill = 0.0
+	dash_cd = minf(dash_cd, 0.2)
+	_invuln = maxf(_invuln, 0.3)
+	Fx.slowmo(0.3, 0.24, 0.18)
+	load("res://scripts/juice.gd").zoom_punch(2.6, 0.3)
+	Perfect.echo(self, _dash_from)
+	Fx.flash_light(_dash_from + Vector3(0, 1.1, 0), Perfect.MOON, 3.5, 5.0, 0.3)
+	Sfx.play("dash", -5.0, 0.0, 0, 0.55)
+	Sfx.play("parry", -13.0, 0.03, 0, 1.9)
+	perfect_dodge.emit()
 
 
 
@@ -864,6 +909,26 @@ func _soft_aim(hold: float) -> void:
 	_apply_lock()
 
 
+## HEDEFE UZANMA: yakın dövüşte önündeki düşman menzilin az dışındaysa adım ona yetişecek kadar uzar,
+## dibindeyse kısalır (içinden geçmez). Otomatik nişan kapalıysa eski sabit adım.
+func _lunge(step: float, left: float) -> float:
+	if step <= 0.0 or not GameData.auto_aim or bool(kit.get("ranged", false)) or _atk.has("hop"):
+		return step
+	var best := 99.0
+	for e in get_tree().get_nodes_in_group("enemies"):
+		if not is_instance_valid(e) or e.dead:
+			continue
+		var to: Vector3 = e.global_position - global_position
+		to.y = 0.0
+		var dist := to.length()
+		if dist > 0.05 and aim.angle_to(to / dist) < 0.45:
+			best = minf(best, dist - float(e.radius))
+	var gap := best - float(_atk["range"]) * 0.6
+	if gap > 2.2:
+		return step
+	return clampf(gap / maxf(left - _atk_t, 0.05), step * 0.35, step + 7.0)
+
+
 func _tick_attack(delta: float, move: Vector3) -> void:
 	_atk_t += delta
 	var k := _speed_k()
@@ -876,7 +941,7 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 		_hop_on = true
 		_leap_h = sin(clampf(_atk_t / tot, 0.0, 1.0) * PI) * float(_atk["hop"]) if _atk_t < tot else 0.0
 	if _atk_t < wind + act:
-		velocity = aim * float(_atk["step"])
+		velocity = aim * _lunge(float(_atk["step"]), wind + act)
 	else:
 		# yay: ok atarken ayaklar yere basar (koşarken ateş edilemez); yakın dövüş silahları %25 hızla kayabilir
 		var mv := 0.0 if bool(kit.get("ranged", false)) else 0.25
@@ -1009,6 +1074,10 @@ func _do_hit() -> void:
 		_finisher_wave(bonus)
 	if hits > 0:
 		_hit_weight(kind, heavy, finisher, any_crit)
+		if _perfect_swing:
+			Fx.hitstop(0.16)
+			Fx.shake_dir(0.45, aim)
+			Sfx.play("finisher", -6.0, 0.04, 0, _swing_pitch() * 1.2)
 		_impact_sound(finisher or any_crit)
 		if any_crit:
 			Sfx.play("crit", -9.0, 0.05, 40)
@@ -1033,11 +1102,14 @@ func _hit_weight(kind: String, heavy: bool, finisher: bool, crit: bool) -> void:
 		J.zoom_punch(2.4, 0.24)
 		Sfx.play("finisher", -7.0, 0.05, 0, _swing_pitch() * 1.1)
 	elif crit:
-		Fx.hitstop(0.1)
-		Fx.shake_dir(0.32, aim)
+		Fx.hitstop(0.11)
+		Fx.shake_dir(0.34, aim)
+	elif last_combo_idx == 1:
+		Fx.hitstop(0.08)       # kombo tırmanır: 1. < 2. < bitirici
+		Fx.shake_dir(0.28, aim)
 	else:
-		Fx.hitstop(0.065)
-		Fx.shake_dir(0.24, aim)
+		Fx.hitstop(0.06)
+		Fx.shake_dir(0.22, aim)
 
 
 ## Ek hamlelerin kendi görsel izleri
@@ -1057,9 +1129,9 @@ func _move_fx(kind: String, rng: float) -> void:
 			Fx.flash_light(base, _col, 6.0, 7.0, 0.2)
 			Fx.shake(0.3)
 		"combo_heavy":
-			J.ring_wave(get_parent(), global_position + Vector3(0, 0.3, 0), Color(1.0, 0.85, 0.45), maxf(rng * 1.2, 3.5), 0.45)
+			J.ring_wave(get_parent(), global_position + Vector3(0, 0.3, 0), _slash_col(), maxf(rng * 1.2, 3.5), 0.45)
 			J.ring_wave(get_parent(), global_position + Vector3(0, 0.6, 0), _col.lerp(Color.WHITE, 0.5), maxf(rng * 0.8, 2.5), 0.3)
-			Fx.flash_light(base, Color(1.0, 0.85, 0.5), 8.0, 9.0, 0.25)
+			Fx.flash_light(base, _slash_col(), 6.0, 9.0, 0.25)
 		"counter":
 			if not bool(kit.get("ranged", false)):
 				var tr3 := SlashFx.make(float(_atk["a0"]), float(_atk["a1"]), 0.3, rng * 1.1, Color(1.0, 0.9, 0.5), 0.32)
@@ -1756,6 +1828,8 @@ func take_damage(amount: float, from_dir: Vector3, parryable := true) -> String:
 	if _invuln > 0.0 or dash_t > 0.0:
 		if _dash_if > 0.0 or dash_t > 0.0:
 			dodged.emit(parryable)
+			if not parryable and not soft_hit and not _perfect_done:
+				_on_perfect()
 			if _cj:
 				Conj.on_dodge(self)
 		return "miss"
@@ -1882,9 +1956,14 @@ func _slash_col() -> Color:
 	var el := String(GameData.hero_el)
 	var E = load("res://scripts/elements.gd")
 	if el == "" or not E.INFO.has(el):
-		return _col
+		return _swing_tint(_col)
 	var k := 0.35 + 0.15 * float(mini(GameData.hero_el_n, 3))
-	return _col.lerp(Color(E.INFO[el]["col"]), k)
+	return _swing_tint(_col.lerp(Color(E.INFO[el]["col"]), k))
+
+
+## Kusursuz kaçıştan sonraki saldırı ay ışığına çalar
+func _swing_tint(c: Color) -> Color:
+	return c.lerp(Perfect.MOON.lerp(Color.WHITE, 0.4), 0.7) if _perfect_swing else c
 
 
 func apply_slow(mult: float, dur: float) -> void:
@@ -1912,6 +1991,10 @@ func _asp(id: String) -> float:
 
 func _attack_mult(heavy: bool) -> float:
 	var m := 1.0
+	_perfect_swing = _perfect_t > 0.0
+	if _perfect_swing:
+		_perfect_t = 0.0
+		m *= Perfect.POWER
 	if _asp_dash_t > 0.0 and _asp("aries") > 0.0:
 		m *= 1.0 + _asp("aries") / 100.0
 		_asp_dash_t = 0.0

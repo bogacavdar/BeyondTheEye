@@ -665,6 +665,7 @@ class Flood extends Node3D:
 	var _t := 0.0
 	var _tick := 0.0
 	var _water: MeshInstance3D
+	var _sea: MeshInstance3D
 	var _mat: StandardMaterial3D
 
 	func _ready() -> void:
@@ -685,6 +686,10 @@ class Flood extends Node3D:
 		_water.material_override = _mat
 		_water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_water.position.y = 0.08
+		_water.hide()
+		_sea = load("res://scripts/cues.gd").disc(bounds + 6.0, Color(0.16, 0.55, 0.92), safe_r)
+		_sea.position.y = 0.085
+		add_child(_sea)
 		add_child(_water)
 		Sfx.play("dash", -4.0, 0.0, 0, 0.35)
 
@@ -700,6 +705,8 @@ class Flood extends Node3D:
 		else:
 			a = 0.55 * (1.0 - clampf((_t - rise - hold) / 0.8, 0.0, 1.0))
 		_mat.albedo_color.a = a
+		load("res://scripts/cues.gd").put(_sea, "prog", clampf(_t / rise, 0.0, 1.0))
+		load("res://scripts/cues.gd").put(_sea, "ghost", clampf(a / 0.4, 0.0, 1.0))
 		if _t >= rise + hold + 0.8:
 			queue_free()
 
@@ -715,7 +722,9 @@ class Flood extends Node3D:
 		_tick -= delta
 		if _tick <= 0.0:
 			_tick = 0.5
+			hero.soft_hit = true   # sel: yerde kalan alan, kusursuz kaçış saymaz
 			hero.take_damage(dps * 0.5, -d.normalized(), false)
+			hero.soft_hit = false
 
 
 # ---------------------------------------------------------------- GİRDAP (evre 3)
@@ -729,6 +738,7 @@ class Whirlpool extends Node3D:
 	var _t := 0.0
 	var _tick := 0.0
 	var _disc: MeshInstance3D
+	var _arms: Array = []
 	var _mat: StandardMaterial3D
 
 	func _ready() -> void:
@@ -748,6 +758,15 @@ class Whirlpool extends Node3D:
 		_mat.albedo_color = Color(0.3, 0.75, 1.0, 0.0)
 		_disc.material_override = _mat
 		_disc.position.y = 0.1
+		_disc.mesh = null   # düz halka yerine içe kıvrılan üç su kolu
+		for k in 6:
+			var ro := 4.5 - 0.62 * float(k)
+			var cr: MeshInstance3D = load("res://scripts/slash_fx.gd").make(-1.2, 1.2, ro * 0.62, ro, Color(0.22, 0.62, 0.95), 99.0)
+			cr.rotation.y = TAU * float(k) / 3.0 + 0.55 * float(k)
+			cr.position.y = 0.02 * float(k)
+			_disc.add_child(cr)
+			_arms.append(cr)
+		_disc.scale = Vector3.ONE
 		add_child(_disc)
 		var eye := MeshInstance3D.new()
 		var s := SphereMesh.new()
@@ -766,6 +785,9 @@ class Whirlpool extends Node3D:
 		rotation.y += delta * 4.0
 		var a := clampf(_t / 0.6, 0.0, 1.0) * (1.0 - clampf((_t - life + 0.6) / 0.6, 0.0, 1.0))
 		_mat.albedo_color.a = 0.6 * a
+		for cr in _arms:
+			if is_instance_valid(cr):
+				cr.material_override.set_shader_parameter("gain", a * 0.8)
 		if _t > 0.6 and _t < life and hero != null and is_instance_valid(hero) and not hero.dead:
 			var d: Vector3 = global_position - hero.global_position
 			d.y = 0.0
@@ -774,6 +796,8 @@ class Whirlpool extends Node3D:
 			_tick -= delta
 			if d.length() < core and _tick <= 0.0:
 				_tick = 0.5
+				hero.soft_hit = true
 				hero.take_damage(dmg, -d.normalized() if d.length() > 0.05 else Vector3.FORWARD, false)
+				hero.soft_hit = false
 		if _t >= life:
 			queue_free()

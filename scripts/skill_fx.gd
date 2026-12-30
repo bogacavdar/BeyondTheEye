@@ -30,23 +30,9 @@ static func sparks(at: Vector3, col: Color, n := 18, up := 0.7, power := 1.0) ->
 static func shockwave(parent: Node, at: Vector3, col: Color, r: float, dur := 0.35) -> void:
 	if parent == null:
 		return
-	var mi := MeshInstance3D.new()
-	var t := TorusMesh.new()
-	t.inner_radius = 0.86
-	t.outer_radius = 1.0
-	t.rings = 64
-	t.ring_segments = 6
-	mi.mesh = t
-	var m := _add(Color(col.r, col.g, col.b, 0.9))
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mi: MeshInstance3D = load("res://scripts/slash_fx.gd").make(0.0, TAU, r * 0.2, r, col, dur)
 	parent.add_child(mi)
 	mi.global_position = Vector3(at.x, 0.12, at.z)
-	mi.scale = Vector3(0.2, 0.3, 0.2)
-	var tw := mi.create_tween().set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3(r, 0.3, r), dur).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	tw.tween_property(m, "albedo_color:a", 0.0, dur).set_ease(Tween.EASE_IN)
-	tw.chain().tween_callback(mi.queue_free)
 
 
 static func pillar(parent: Node, at: Vector3, col: Color, width := 0.5, h := 9.0, dur := 0.45) -> void:
@@ -59,7 +45,7 @@ static func pillar(parent: Node, at: Vector3, col: Color, width := 0.5, h := 9.0
 	c.height = h
 	c.radial_segments = 12
 	mi.mesh = c
-	var m := _add(Color(col.r, col.g, col.b, 0.3))   # sütun içindeki kahraman ve uyarı görünsün
+	var m := _add(Color(col.lerp(Color(0.8, 0.88, 1.0), 0.45), 0.15))   # sütun içindeki kahraman ve uyarı görünsün
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)

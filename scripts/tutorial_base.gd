@@ -124,6 +124,7 @@ func _ready() -> void:
 	# ölüm yok: died bağlanmaz; isabet yine hissedilir
 	hero.hurt.connect(_on_hero_hurt)
 	hero.dodged.connect(_on_dodged)
+	hero.perfect_dodge.connect(_on_perfect_dodge)
 	hero.parried.connect(_on_parried)
 
 	var layer := CanvasLayer.new()
@@ -502,6 +503,12 @@ func _on_dummy_hit(_dmg: float, _heavy: bool, _crit: bool) -> void:
 			_success()
 	elif step == 3 and kind == "heavy":
 		_success()
+
+
+## Son anda kaçınca ne kazandığını söyle (adımın kuralı değişmez)
+func _on_perfect_dodge() -> void:
+	sub_line = "Perfect dodge! Dash is back and your next hit is stronger"
+	sub_t = 3.0
 
 
 func _on_dodged(_parryable: bool) -> void:

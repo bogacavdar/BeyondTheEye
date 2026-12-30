@@ -36,7 +36,7 @@ func _on_parried() -> void:
 
 func _t(s: String) -> String:
     if step == 4 and s == STEPS[4]["text"]:
-        return "Kesikli kızıl çizgiyi gördüğünde atıl!" if GameData.lang=="tr" else "Dash through the dashed red warning!"
+        return "Kızıl saldırı karşılanmaz. Alan dolmak üzereyken atıl!" if GameData.lang=="tr" else "Red attacks can't be blocked. Dash just before the area fills!"
     if step == 4 and s == "Dash as the red warning fills":
         return ("Kızıl alan dolarken bas: %s" if GameData.lang=="tr" else "Press as the red area fills: %s") % _key("dash")
     if step != 6:

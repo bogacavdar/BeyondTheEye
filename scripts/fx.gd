@@ -40,7 +40,7 @@ func _ready() -> void:
 	flesh_mat.emission_enabled = true
 	flesh_mat.emission = Color(0.6, 0.05, 0.05)
 	flesh_mat.emission_energy_multiplier = 0.4
-	spark_mat = emissive(Color(1.0, 0.65, 0.25), 9.0)
+	spark_mat = emissive(Color(0.82, 0.88, 1.0), 3.5)   # ay ışığı kıvılcımı
 	dust_mat = emissive(Color(0.6, 0.9, 1.0), 3.0)
 
 	# nişan alınan uzvun üstüne binen yarı saydam sarı parlama
@@ -265,7 +265,7 @@ func sparks(pos: Vector3, normal: Vector3, big := false) -> void:
 	var n := normal if normal.length() > 0.1 else Vector3.UP
 	_burst(pos, (n + Vector3(0, 0.3, 0)).normalized(), 26 if big else 10, spark_mat, spark_mesh,
 			5.0, 13.0, 55.0, -14.0, 0.3, 0.6, 1.3, true)
-	flash_light(pos, Color(1.0, 0.7, 0.35), 6.0 if big else 2.5, 4.0, 0.07)
+	flash_light(pos, Color(0.85, 0.9, 1.0), 4.0 if big else 2.0, 4.0, 0.07)
 
 
 ## Duvara/engele vuruş: küçük soğuk toz.

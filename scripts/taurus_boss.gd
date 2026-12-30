@@ -643,11 +643,10 @@ class QuakeRings extends Node3D:
 		for i in bands.size():
 			var b: Array = bands[i]
 			var mi := MeshInstance3D.new()
-			mi.mesh = lib._annulus(float(b[0]), float(b[1]))
-			var m: StandardMaterial3D = lib._add_mat(Color(1.0, 0.25, 0.1, 0.1))
-			mi.material_override = m
+			mi = load("res://scripts/cues.gd").disc(float(b[1]), Color(1.0, 0.1, 0.18), float(b[0]))
+			var m: ShaderMaterial = mi.material_override
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.position.y = 0.06
+			mi.position.y = 0.085
 			add_child(mi)
 			_rings.append([mi, m, first_delay + step * float(i), false])
 
@@ -655,14 +654,15 @@ class QuakeRings extends Node3D:
 		_t += delta
 		var all_done := true
 		for r in _rings:
-			var m: StandardMaterial3D = r[1]
+			var m: ShaderMaterial = r[1]
 			var et: float = r[2]
 			if bool(r[3]):
-				m.albedo_color.a = maxf(m.albedo_color.a - delta * 1.5, 0.0)
+				m.set_shader_parameter("ghost", clampf(1.0 - (_t - et) / 0.4, 0.0, 1.0))
+				m.set_shader_parameter("flash", clampf(1.0 - (_t - et) / 0.4, 0.001, 1.0))
 				continue
 			all_done = false
 			var k := clampf(_t / et, 0.0, 1.0)
-			m.albedo_color.a = 0.12 + 0.5 * k + (0.15 * sin(_t * 30.0) if k > 0.7 else 0.0)
+			m.set_shader_parameter("prog", k)
 			if _t >= et:
 				r[3] = true
 				_erupt(_rings.find(r))
@@ -719,6 +719,7 @@ class Boulder extends Node3D:
 	var _rock: MeshInstance3D
 	var _ring: MeshInstance3D
 	var _landed := false
+	var _spot: MeshInstance3D
 
 	func _ready() -> void:
 		add_to_group("enemy_shot")
@@ -726,6 +727,10 @@ class Boulder extends Node3D:
 		_ring = load("res://scripts/star_skills.gd").ring(radius, Color(1.0, 0.2, 0.1, 0.9))
 		add_child(_ring)
 		_ring.global_position = to + Vector3(0, 0.06, 0)
+		_ring.hide()
+		_spot = load("res://scripts/cues.gd").disc(radius, Color(1.0, 0.1, 0.18))
+		add_child(_spot)
+		_spot.global_position = to + Vector3(0, 0.083, 0)
 		_rock = MeshInstance3D.new()
 		var s := SphereMesh.new()
 		s.radius = 0.75
@@ -754,10 +759,10 @@ class Boulder extends Node3D:
 		p.y += sin(k * PI) * 4.5
 		_rock.global_position = p
 		_rock.rotation += Vector3(6.0, 3.0, 0) * delta
-		_ring.scale = Vector3(0.3 + 0.7 * k, 0.1, 0.3 + 0.7 * k)
+		load("res://scripts/cues.gd").put(_spot, "prog", k)
 		if k >= 1.0:
 			_landed = true
-			_ring.visible = false
+			_spot.visible = false
 			var ex = load("res://scripts/slash_fx.gd").make(0.0, TAU, 0.3, radius, Color(0.75, 0.6, 0.4), 0.35)
 			get_parent().add_child(ex)
 			ex.global_transform = Transform3D(Basis.IDENTITY, to + Vector3(0, 0.4, 0))
@@ -793,18 +798,19 @@ class Beam extends Node3D:
 		top_level = true
 		var lib = load("res://scripts/taurus_boss.gd")
 		_outer = MeshInstance3D.new()
-		var b1 := BoxMesh.new()
-		b1.size = Vector3(1.1, 0.7, length)
-		_outer.mesh = b1
-		_outer.material_override = lib._add_mat(Color(1.0, 0.15, 0.08, 0.45))
-		_outer.position = Vector3(0, 1.0, -length * 0.5)
+		_outer.mesh = load("res://scripts/hit_fx.gd").shard_mesh()
+		_outer.material_override = lib._add_mat(Color(0.9, 0.12, 0.2, 0.4))
+		_outer.position = Vector3(0, 1.0, -length * 0.65)
+		var tr = load("res://scripts/cues.gd").lane(1.5, length, Color(1.0, 0.1, 0.18))
+		tr.position = Vector3(0, 0.1, -length * 0.5)
+		load("res://scripts/cues.gd").put(tr, "prog", 1.0)
+		add_child(tr)
 		add_child(_outer)
 		_core = MeshInstance3D.new()
-		var b2 := BoxMesh.new()
-		b2.size = Vector3(0.35, 0.3, length)
-		_core.mesh = b2
-		_core.material_override = lib._add_mat(Color(1.0, 0.85, 0.7, 0.9))
-		_core.position = Vector3(0, 1.0, -length * 0.5)
+		_core.mesh = _outer.mesh
+		_core.scale = Vector3(0.45, 0.45, length)
+		_core.material_override = lib._add_mat(Color(1.0, 0.86, 0.84, 0.9))
+		_core.position = Vector3(0, 1.0, -length * 0.65)
 		add_child(_core)
 		_light = OmniLight3D.new()
 		_light.light_color = Color(1.0, 0.2, 0.1)
@@ -826,7 +832,7 @@ class Beam extends Node3D:
 		var k := clampf(_t / dur, 0.0, 1.0)
 		_place(k)
 		var w := 1.0 + 0.15 * sin(_t * 40.0)
-		_outer.scale = Vector3(w, w, 1.0)
+		_outer.scale = Vector3(1.3 * w, 1.0 * w, length)
 		_tick -= delta
 		if _tick <= 0.0 and hero != null and is_instance_valid(hero) and not hero.dead:
 			var o := global_position
@@ -878,12 +884,7 @@ class Stampede extends Node3D:
 			var bulls: Array = w[4]
 			if _t >= t_warn and teles.is_empty():
 				for li in lanes:
-					var mi := MeshInstance3D.new()
-					var bx := BoxMesh.new()
-					bx.size = Vector3(lane_w, 0.02, bounds * 2.4)
-					mi.mesh = bx
-					mi.material_override = lib._add_mat(Color(1.0, 0.15, 0.1, 0.15))
-					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					var mi: MeshInstance3D = load("res://scripts/cues.gd").lane(lane_w, bounds * 2.4, Color(1.0, 0.1, 0.18))
 					add_child(mi)
 					mi.global_transform = Transform3D(Basis.looking_at(_dir, Vector3.UP), _side * float(_lane_off[li]) + Vector3(0, 0.06, 0))
 					teles.append(mi)
@@ -891,8 +892,7 @@ class Stampede extends Node3D:
 			if _t < t_run:
 				var k := clampf((_t - t_warn) / (t_run - t_warn), 0.0, 1.0)
 				for mi in teles:
-					var tm: StandardMaterial3D = mi.material_override
-					tm.albedo_color.a = 0.15 + 0.45 * k + (0.15 * sin(_t * 30.0) if k > 0.7 else 0.0)
+					load("res://scripts/cues.gd").put(mi, "prog", k)
 				continue
 			if bulls.is_empty() and not bool(w[5]):
 				for li in lanes:
@@ -916,8 +916,7 @@ class Stampede extends Node3D:
 						if res == "hit":
 							hero.velocity = _side * signf(v.dot(_side) + 0.01) * 12.0
 			for mi in teles:
-				var tm: StandardMaterial3D = mi.material_override
-				tm.albedo_color.a = maxf(0.6 - rk, 0.0)
+				load("res://scripts/cues.gd").put(mi, "ghost", clampf(1.0 - rk, 0.0, 1.0))
 		if _t > 3.6:
 			queue_free()
 
