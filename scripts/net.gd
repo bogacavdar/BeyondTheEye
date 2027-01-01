@@ -356,7 +356,8 @@ func _send_snapshot() -> void:
 			atk_name = String(at)
 		es.append([nid, 0, n.global_position, f.x, f.z, String(n.get("state")), atk_name, a.x, a.z,
 			float(n.get("hp")), float(n.get("max_hp")), bool(n.get("dead")), int(n.get("phase")) if n.get("phase") != null else 0,
-			n.get_node("Poise").pack() if n.has_node("Poise") else 1.0])
+			n.get_node("Poise").pack() if n.has_node("Poise") else 1.0,
+			float(n.get("_wscale")) if n.get("_wscale") != null else 1.0, float(n.get("seq_open")) if n.get("seq_open") != null else 0.0])
 	for g in gone:
 		_nodes.erase(g)
 	var GD = load("res://scripts/game_data.gd")

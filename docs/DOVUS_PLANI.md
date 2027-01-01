@@ -1,7 +1,7 @@
 # Dövüş planı (30 Aralık 2026)
 
 Boğaç'ın isteği: "vuruş hissini çok iyi bir hale getirip dövüş mekaniklerine odaklanmamız lazım."
-**Durum: 1. adım (kusursuz kaçış) 0.21 ile yayında. 2., 3. ve 4. adım (denge kırma, bitirici, yüklenen ağır) 0.22 ile yayında. 5 kodda yok.**
+**Durum: 1. adım (kusursuz kaçış) 0.21 ile yayında. 2., 3. ve 4. adım (denge kırma, bitirici, yüklenen ağır) 0.22 ile yayında. 5. adım (düşman ritmi) 0.23 ile yayında.**
 
 ## Bugünkü eksik
 - Düşmanın yalnızca canı var. Ağır saldırı çoğunlukla "daha çok hasar" demek; ne zaman kullanılacağı bir karar değil.
@@ -35,7 +35,14 @@ Boğaç'ın isteği: "vuruş hissini çok iyi bir hale getirip dövüş mekanikl
    - Oda kaydında sayaç: `yuklenen`. İpucu dördüncü ağır vuruştan sonra bir kez çıkar.
    - Denetim: `work/denge/yuk.gd` (altı silah; kısa, erken, tam, geç, hep basılı, darbe ve atılmayla iptal): hata 0.
    - Ölçüm: fırsat buldukça yükleyen botta (denemelerin yaklaşık yarısı dolu) ölüm normalde 10, geç kaçanda 12 (0.21: 12 ve 11). Ölümsüz bot 180 sn'de Aslan'ın canını yükleyerek 1427'ye, yüklemeden 1511'e indirdi: boss dövüşü belirgin kısalmıyor. Evrim, odalar, hikâye, gizli: hata 0. Gerçek telefon, iki oyunculu ve insan eli denenmedi.
-5. **Düşman ritmi.** Aynı düşmanın tek vuruş yerine ara sıra iki ya da üç vuruşluk dizi yapması; altın ve kızılın aynı dizide karışması. En son, çünkü oyuncu önce 1–4'ü öğrenmeli.
+5. **Düşman ritmi (yapıldı, `scripts/rhythm.gd`).** Sıradan düşman ara sıra altın ve kızıl vuruşu tek dizide karıştırır. Sıra role bağlıdır, rastgele değil: oyuncu düşmanı tanıdıkça ezberler.
+   - Gölge: altın → kızıl (Aslan'dan sonra altın → altın → kızıl). Sıçrayan ve iri: kızıl → altın; kızılı uzaktan atanlarda (yarık, dalga, mancınık, koç tosu) altın → kızıl. Büyücüler, kızılı diziye uymayan düşmanlar (Kova'nın tümü, Yengeç irisi, gömülenler), boss'lar ve öğretici yapmaz.
+   - Savuşturulan altın diziyi keser. Dizi biterse ya da hedef kaçarsa düşman soluksuz kalır: iri 1,5 sn, öbürleri 1,15 sn açık. Açıkken yenen hafif vuruş bu süreyi kısaltmaz.
+   - Devam vuruşunun hazırlığı en az: altın 0,44 sn, kızıl 0,58 sn; ilk üç bölgede 1,2 katı. İki vuruş arasında düşman en çok 1,5 m yaklaşır, sonra yeri ve yönü sabittir.
+   - Sıklık: hazır düşmanın hamlelerinin %45'i (ilk üç bölge), %50'si (Yengeç), %55'i (sonrası); seçkinde +%10. Koç'un ilk iki odasında yok. Odada aynı anda tek dizi, aynı düşmanda 7 sn ara. "En çok 2 kızıl" kuralı geçerli.
+   - Görüntü: yeni efekt yok. Her vuruş kendi altın ya da kızıl alanını gösterir, sesi bir öncekinden tizdir; sonunda düşman öne çöker, pes bir ses çıkarır. Oda kaydında `dizi`, ilk dizide bir kez ipucu.
+   - Denetim: `work/denge/dizi.gd` (12 bölge), ham baskı `work/denge/baski.gd` (duran kahraman, dizi kapalı/açık): 10 bölgede oran 0,92–1,30, ortalama 1,04; en çok Terazi (1,30), Balık (1,17) ve Başak (1,15) arttı.
+   - Zorluk (`work/denge/zarena.gd`, aynı odalar, altı oda, 12'şer dövüş, yükleyen ve bitiren bot): dizi kapalı dakikada 95,0 kayıp, açık 98,7; 12 dövüşte 33 dizi. Tek tek odalarda fark büyük, yalnız toplam anlamlı. Baştan oynayan botlar çoğunlukla Koç'un dizisiz ilk iki odasında öldüğü için o koşular dizinin etkisini göstermez. Bot neredeyse hiç savuşturmaz. Denenmedi: telefon, iki oyunculu, insan eli.
 
 ## Kurallar
 - Yeni tuş yok: hepsi eldeki tuşlarla (atılma, ağır, parry).

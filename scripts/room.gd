@@ -96,7 +96,7 @@ func _add_flash_cap() -> void:
 # the player's computer; testers may send it by hand.
 const LOG_PATH := "user://oda_kaydi.jsonl"
 const LOG_MAX := 1000000
-var _log := {"hasar": 0, "savusturma": 0, "kacis": 0, "kusursuz": 0, "diz": 0, "bitirici": 0, "yuklenen": 0}
+var _log := {"hasar": 0, "savusturma": 0, "kacis": 0, "kusursuz": 0, "diz": 0, "bitirici": 0, "yuklenen": 0, "dizi": 0}
 var _log_t0 := 0
 var _log_hp := 0.0
 var _logged := false
@@ -106,6 +106,7 @@ func _log_start() -> void:
         return
     _log_t0 = Time.get_ticks_msec()
     _log_hp = hero.hp
+    _strings0 = Rhythm.count
     hero.hurt.connect(func(): _log["hasar"] += 1)
     hero.parried.connect(func(): _log["savusturma"] += 1)
     hero.dodged.connect(func(_p): _log["kacis"] += 1)
@@ -210,8 +211,14 @@ func _tend_poise() -> void:
     if kneels > _kneels_live:
         _log["diz"] += kneels - _kneels_live
     _kneels_live = kneels
+    _log["dizi"] = Rhythm.count - _strings0
+    if _log["dizi"] > 0 and not bool(GameData.hints.get("rhythm", false)):
+        GameData.mark_hint("rhythm")
+        hud.show_hint("MIXED STRING", "Some foes chain gold and crimson blows. Parry gold to break the string, or outlast it: the foe is left winded and open.", Poise.LINE, 8.0)
     if hero.heavies >= 4 and not bool(GameData.hints.get("charge", false)) and bool(GameData.hints.get("poise", false)) and String(hero.evo) != "evo_noon":
         GameData.mark_hint("charge")
         hud.show_hint("CHARGED BLOW", "Hold your heavy attack and let go the moment the weapon turns white: double damage, double balance.", Poise.LINE, 8.0)
 
 var _kneels_live := 0
+const Rhythm = preload("res://scripts/rhythm.gd")
+var _strings0 := 0

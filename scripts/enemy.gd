@@ -11,6 +11,7 @@ const EnemyPose = preload("res://scripts/enemy_pose.gd")
 signal killed(enemy)
 signal attack_done(parryable: bool)   # yalnızca öğretici (zone "tutorial"): saldırının act'ı bitti (§14.4 adım 4)
 
+const Rhythm = preload("res://scripts/rhythm.gd")
 const Juice = preload("res://scripts/juice.gd")
 const Elements = preload("res://scripts/elements.gd")
 const GameData = preload("res://scripts/game_data.gd")
@@ -101,6 +102,10 @@ var _halo: Node3D
 var bolt_col := Color(1.0, 0.2, 0.3)
 var _chain_left := 0        # seri saldırıda kalan tur
 var _wscale := 1.0          # serinin sonraki turları daha kısa hazırlanır
+var seq: Array = []          # karışık dizi (rhythm.gd): vuruşlar, sıradaki, bekleme, sonundaki açık
+var seq_i := 0
+var seq_cd := 0.0
+var seq_open := 0.0
 var _claw_base := Color(1, 0.4, 0.1)
 var _eye_base := Color(1, 0.4, 0.1)
 var _twist := 0.0
@@ -3551,6 +3556,7 @@ func _physics_process(delta: float) -> void:
 	_t += delta
 	_st += delta
 	_global_cd -= delta
+	seq_cd -= delta
 	for k in _cd:
 		_cd[k] = float(_cd[k]) - delta
 	_flash = maxf(_flash - delta * 6.0, 0.0)
@@ -3643,6 +3649,7 @@ func _physics_process(delta: float) -> void:
 			# SALDIRI KİLİDİ (GDD §6.1, CEO kararı): yön ve hedef nokta hazırlık başında kilitlenir;
 			# hazırlık sırasında kahramana dönmez, atılmayla kaçılan saldırı boşa gider
 			_face = _aim_dir
+			want = Rhythm.step(self)
 			_place_tele()
 			var k := _st / _wl()
 			var pulse := 0.0 if bool(atk["parry"]) else 0.25 * (0.5 + 0.5 * sin(_t * 28.0))
@@ -3657,7 +3664,7 @@ func _physics_process(delta: float) -> void:
 					_resolve()
 				_end_act()
 		"recover":
-			if _st >= float(atk["recover"]):
+			if _st >= _rl():
 				_set_state("chase")
 		"stun":
 			if _st >= _stun_len:
@@ -3736,6 +3743,11 @@ func _wl() -> float:
 	return float(atk["windup"]) * _wscale
 
 
+## Toparlanma süresi; biten dizinin ardından düşman daha uzun açık kalır
+func _rl() -> float:
+	return maxf(float(atk["recover"]), seq_open)
+
+
 ## Saldırı anı bitti: seri devam ediyorsa yeniden nişan alıp hemen tekrar saldırır
 func _end_act() -> void:
 	if state != "act":
@@ -3743,6 +3755,8 @@ func _end_act() -> void:
 	if zone == "tutorial":
 		attack_done.emit(bool(atk["parry"]))
 	var hero_ok: bool = hero != null and is_instance_valid(hero) and not hero.dead
+	if Rhythm.next(self, hero_ok):
+		return
 	if _chain_left > 0 and hero_ok:
 		_chain_left -= 1
 		_wscale = 0.55
@@ -3944,6 +3958,8 @@ func _pick_attack(dist: float, dir_to: Vector3) -> void:
 	_chain_left = int(atk.get("chain", 1)) - 1
 	if elite and _chain_left > 0 and String(atk["shape"]) == "fan":
 		_chain_left += 1
+	seq_open = 0.0
+	Rhythm.begin(self)
 	_set_state("windup")
 
 
@@ -3962,9 +3978,9 @@ func _set_state(s: String) -> void:
 			Sfx.play_at(global_position, "parry", -2.0, 0.0, 0, 2.0)   # T-42: kristal açılış
 			Sfx.play_at(global_position, "switch", -6.0, 0.0, 0, 1.6)
 		if kind == "brute":
-			Sfx.play_at(global_position, "bruteroar", -6.0, 0.08, 0)
+			Sfx.play_at(global_position, "bruteroar", -6.0, 0.08, 0, Rhythm.pitch(self))
 		else:
-			Sfx.play_at(global_position, "enemyattack", -10.0 if bool(atk["parry"]) else -6.0, 0.1, 60, _voice_pitch())
+			Sfx.play_at(global_position, "enemyattack", -10.0 if bool(atk["parry"]) else -6.0, 0.1, 60, _voice_pitch() * Rhythm.pitch(self))
 	elif s == "act":
 		_done = false
 		_leap_from = global_position
@@ -4488,6 +4504,9 @@ func _fire_bolts() -> void:
 
 
 func stun(sec: float, parried := false) -> void:
+	if state == "recover" and seq_open > _st:
+		sec = maxf(sec, seq_open - _st)   # soluksuz düşmana değen hafif vuruş açığı kısaltmasın
+	Rhythm.stop(self)
 	_chain_left = 0
 	_wscale = 1.0
 	_stun_len = sec
@@ -4793,6 +4812,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 		_shell_hits += 1
 		if _shell_hits >= 3 and state != "stun":
 			_shell_hits = 0
+			Rhythm.stop(self)
 			_chain_left = 0
 			state = "shell"
 			_st = 0.0
@@ -4855,6 +4875,7 @@ func take_hit(dmg: float, dir: Vector3, kb: float, heavy: bool, crit := false) -
 	# ÖLÜ TAKLİTÇİ: ölümcül vuruş yerine ölü taklidi (bir kez)
 	if zone == "scorpio" and kind == "leaper" and not _feigned and hp > 0.0 and hp < max_hp * 0.3:
 		_feigned = true
+		Rhythm.stop(self)
 		_chain_left = 0
 		tele.visible = false
 		state = "feign"
@@ -5292,7 +5313,7 @@ func _animate(delta: float) -> void:
 					arm_lx = -1.2
 					arm_rx = -1.2
 		"recover":
-			var r := 1.0 - _st / float(atk["recover"])
+			var r := 1.0 - _st / _rl()
 			lean = -0.2 * r
 			arm_lx = -0.6 * r
 			arm_rx = -0.6 * r
@@ -5321,7 +5342,7 @@ func _animate(delta: float) -> void:
 	# pozu doğrudan uygular (yumuşatma gecikmesi vuruş karesini kaydırmasın). Eski görünüş: GameData.legacy_cues.
 	var _snap := false
 	if not GameData.legacy_cues and state in ["windup", "act", "recover"] and not atk.is_empty():
-		var PZ: Dictionary = EnemyPose.pose(zone, kind, pebble, nm, state, _st, _wl(), float(atk["act"]), float(atk["recover"]))
+		var PZ: Dictionary = EnemyPose.pose(zone, kind, pebble, nm, state, _st, _wl(), float(atk["act"]), _rl())
 		if not PZ.is_empty():
 			lean = PZ["lean"]
 			arm_lx = PZ["lx"]
@@ -5332,6 +5353,14 @@ func _animate(delta: float) -> void:
 			py = PZ["py"]
 			shake = maxf(shake * 0.0, float(PZ.get("shake", 0.0)))
 			_snap = state != "windup" or _st > 0.08
+	# biten dizinin ardından soluğu kesilir: öne çöker, omuzları inip kalkar
+	if state == "recover" and seq_open > 0.0:
+		var br := clampf(_st / 0.25, 0.0, 1.0) * clampf((_rl() - _st) / 0.3, 0.0, 1.0)
+		lean += (0.34 + 0.06 * sin(_st * 11.0)) * br
+		arm_lx -= 0.45 * br
+		arm_rx -= 0.45 * br
+		py -= 0.07 * br
+		glow = lerpf(glow, 0.4, br)
 	_flinch = maxf(_flinch - delta * 5.0, 0.0)
 	var sp := 1.0 if _snap and _flinch < 0.05 else minf(18.0 * delta, 1.0)
 	# Aynayüz: gövde yaslanırken ayaklar yere girmesin; çökme yok, eğilme kadar figür hafifçe yükselir. Süreler aynı.
@@ -6251,6 +6280,9 @@ func net_apply(e: Array) -> void:
 	if bool(e[11]):
 		_die(-_face)
 		return
+	if e.size() > 15:
+		_wscale = float(e[14])   # devam vuruşunun süresi ve dizi sonu açığı öbür oyuncuda da aynı görünür
+		seq_open = float(e[15])
 	var st := String(e[5])
 	if st != state:
 		_net_state(st, String(e[6]))
