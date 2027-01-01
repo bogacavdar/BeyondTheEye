@@ -9,13 +9,13 @@ Astroloji temalı, Hades tarzı bir aksiyon roguelite. Godot 4.7.2 ile yapılıy
 
 **Fragman:** https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye_Fragman_TR.mp4
 
-Güncel sürüm: **0.21 test sürümü** (30 Aralık 2026).
+Güncel sürüm: **0.22 test sürümü** (1 Ocak 2027).
 
 ## Windows’ta başlangıç
 
-ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.21.exe** dosyasını aç. Kurulum gerekmez. Windows "bilinmeyen yayıncı" uyarısı verirse Ek bilgi > Yine de çalıştır seçeneğini kullan.
+ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.22.exe** dosyasını aç. Kurulum gerekmez. Windows "bilinmeyen yayıncı" uyarısı verirse Ek bilgi > Yine de çalıştır seçeneğini kullan.
 
-**Altın uyarı gördüğünde** darbe gelmeden hemen önce Shift ile savuştur. **Kızıl uyarıda** Boşluk ile atıl; darbe inmeden tam önce atılırsan **kusursuz kaçış** olur: zaman yavaşlar, atılma hakkın döner, sonraki saldırın güçlenir. Koşmaya devam etmek için hareket ederken Boşluk tuşunu basılı tut.
+**Altın uyarı gördüğünde** darbe gelmeden hemen önce Shift ile savuştur. **Kızıl uyarıda** Boşluk ile atıl; darbe inmeden tam önce atılırsan **kusursuz kaçış** olur: zaman yavaşlar, atılma hakkın döner, sonraki saldırın güçlenir. **Ağır saldırıyı basılı tut**, silah bembeyaz parladığı an bırak: iki kat vurur. İri bir düşman **dengesini kaybedip diz çökünce** yanındayken ağır saldırıya bas: **bitirici** hamle gelir. Koşmaya devam etmek için hareket ederken Boşluk tuşunu basılı tut.
 
 ## Klavye ve fare
 
@@ -24,7 +24,7 @@ ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.21.exe** dosyası
 | Hareket | W, A, S, D veya yön tuşları |
 | Nişan | Fareyi hedefe yönelt |
 | Normal saldırı | Sol tık |
-| Ağır saldırı | Sağ tık, orta tık veya F |
+| Ağır saldırı | Sağ tık, orta tık veya F (basılı tutup parlayınca bırak: yüklü vuruş) |
 | Savuşturma (Parry) | Shift veya farenin iki yan düğmesinden biri |
 | Atılma | Boşluk |
 | Koşma | Hareket ederken Boşluk tuşunu basılı tut |

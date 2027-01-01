@@ -837,6 +837,11 @@ func _draw_boss_bar() -> void:
 	_cv.draw_rect(Rect2(x - 4, y - 4, w + 8, h + 8), Color(0.02, 0.03, 0.1, 0.9))
 	_cv.draw_rect(Rect2(x, y, w * clampf(_boss_shown, 0.0, 1.0), h), Color(1.0, 0.9, 0.7, 0.5))
 	_cv.draw_rect(Rect2(x, y, w * f, h), Color(0.85, 0.2, 0.12) if boss.phase < 3 else Color(1.0, 0.1 + 0.15 * sin(_t * 10.0), 0.08))
+	# denge çizgisi (poise.gd): can çubuğunun hemen altında, ince ve soluk
+	var ps = boss.get_node_or_null("Poise")
+	if ps != null:
+		_cv.draw_rect(Rect2(x, y + h + 5.0, w, 4.0), Color(0.03, 0.04, 0.09, 0.85))
+		_cv.draw_rect(Rect2(x, y + h + 5.0, w * ps.shown(), 4.0), ps.LINE)
 	# evre işaretleri (%60, %25)
 	# Terazi'nin denge göstergesi
 	if boss.get("balance") != null:

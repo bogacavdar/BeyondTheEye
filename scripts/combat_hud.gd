@@ -4,6 +4,8 @@ const DARK := Color("090e26")
 const LIGHT := Color("fff5dc")
 const KEYS_MOUSE := ["Q","E","R","RMB","SPACE","Shift"]
 const KEYS_PAD := ["LB","RB","RT","Y","A","B"]
+const Fin = preload("res://scripts/finisher.gd")
+var _fin_on := false   # a kneeling foe is in reach: the heavy key becomes the finisher
 const ACTIONS := ["HEAVY ATTACK","DASH","PARRY"]
 const KINDS := ["heavy","dash","parry"]
 var _body: Font = ThemeDB.fallback_font
@@ -48,6 +50,7 @@ func _draw_slots() -> void:
     var bar := Rect2(left,top,pitch*6,tall)
     _cv.draw_rect(bar,Color(DARK,0.94))
     _cv.draw_rect(bar,Color(UI.GOLD,0.65),false,2.0)
+    _fin_on = hero.state!="finish" and Fin.target(hero)!=null
     for i in 6:
         var x := left+pitch*(i+0.5)
         var slot := Rect2(left+pitch*i,top,pitch,tall)
@@ -68,12 +71,17 @@ func _draw_slots() -> void:
             label=tr(ACTIONS[i-3])
             if i==5 and GameData.lang=="tr": label="SAVUŞTURMA"
             icon=KINDS[i-3]
+            if i==3 and _fin_on:
+                label=tr("FINISHER")
             match i:
-                3: fraction=hero.heavy_cd/hero.heavy_cd_max if hero.heavy_cd_max>0.0 else 0.0
+                3: fraction=0.0 if _fin_on else (hero.heavy_cd/hero.heavy_cd_max if hero.heavy_cd_max>0.0 else 0.0)
                 4: fraction=hero.dash_cd/maxf(hero.dash_cd_full,0.01)
                 5: fraction=hero._parry_cd/hero.PARRY_COOLDOWN
         fraction=clampf(fraction,0.0,1.0)
         var ready_now := fraction<=0.0
+        if i==3 and _fin_on:
+            _cv.draw_rect(slot.grow(-4),Color(Fin.Poise.LINE,0.16+0.10*sin(_t*9.0)))
+            _cv.draw_rect(slot.grow(-4),Color(Fin.Poise.LINE,0.9),false,2)
         var ink := UI.GOLD if ready_now else Color("a4acc7")
         if tut_slots.has(i):
             var pulse := 0.5+0.5*sin(_t*6.0)

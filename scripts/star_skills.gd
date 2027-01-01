@@ -696,6 +696,7 @@ class Arrow extends Node3D:
 	var crit := false
 	var col := Color(0.78, 0.65, 1.0)
 	var owner_node = null
+	var poise := 0.0          # denge hasarı (poise.gd)
 	var explode_r := 0.0      # Avcı Yıldızı: uçuşun sonunda patlar
 	var big := false
 	var bounces := 0          # Seken Yıldız: isabetten sonra başka düşmana seker
@@ -746,6 +747,8 @@ class Arrow extends Node3D:
 				if owner_node != null and is_instance_valid(owner_node) and owner_node.has_method("arrow_mult"):
 					dm *= float(owner_node.arrow_mult(e))   # Adım 19, Gül Oku: yavaşlamış düşmana ek hasar
 				e.take_hit(dm, dir, kb, heavy, crit)
+				if poise > 0.0:
+					load("res://scripts/poise.gd").hit(e, poise)
 				if owner_node != null and is_instance_valid(owner_node) and owner_node.has_method("on_ranged_hit"):
 					owner_node.on_ranged_hit(dm, e)
 				Sfx.play("stab", -4.0, 0.12, 25, 1.1)

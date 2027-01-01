@@ -1,11 +1,11 @@
 # Proje durumu
 
-Güncellendi: 30 Aralık 2026. Yayındaki sürüm **0.21** (30 Aralık 2026). Biten adımlar: [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md), yalnız arama için.
+Güncellendi: 1 Ocak 2027. Yayındaki sürüm **0.22** (1 Ocak 2027). Biten adımlar: [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md), yalnız arama için.
 
 ## Genel
 
-- Godot 4.7.2. 0.21: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
-- **Yön: dövüş ve vuruş hissi.** Sıra [docs/DOVUS_PLANI.md](docs/DOVUS_PLANI.md): 1. adım (kusursuz kaçış) 0.21 ile yayında, sırada 2. adım (denge kırma).
+- Godot 4.7.2. 0.22: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
+- **Yön: dövüş ve vuruş hissi.** Sıra [docs/DOVUS_PLANI.md](docs/DOVUS_PLANI.md): 1. adım (kusursuz kaçış) 0.21 ile, 2., 3. ve 4. adım (denge kırma, bitirici, yüklenen ağır) 0.22 ile yayında; sırada 5. adım (düşman ritmi).
 - [Yol haritası](ROADMAP.md): 11–21. adımlar tamamlandı, 22. adım (gerçek oyuncu testleri ve optimizasyon) kaldı.
 - Kontrol: hızlı `./tools/Verify.ps1`, kapsamlı `./tools/Verify.ps1 -Full`, Windows paketi `./tools/Export-Windows.ps1`.
 - Testler doğrulama profillerinde ve kayıt yuvası 3'te çalışır; oyuncunun kaydına dokunmaz. `scripts/aries_boss.gd` değişmez (sha1 `05708498…6bb98`).

@@ -363,6 +363,10 @@ func _draw_button(cv: Control, i: int) -> void:
 		rd = 1.0 if float(hero.dash_cd) <= 0.0 else 0.4
 	elif String(b["action"]) == "heavy" and hero != null and is_instance_valid(hero) and float(hero.heavy_cd_max) > 0.0:
 		rd = 1.0 - clampf(float(hero.heavy_cd) / float(hero.heavy_cd_max), 0.0, 1.0)
+	if String(b["action"]) == "heavy" and hero != null and is_instance_valid(hero) and hero.get("fin") != null and hero.state != "finish" and hero.Finisher.target(hero) != null:
+		# diz çökmüş düşman menzilde: ağır düğmesi bitirici olur
+		rd = 1.0
+		cv.draw_arc(p, r + 9.0, 0.0, TAU, 48, Color(hero.Poise.LINE, 0.75 + 0.25 * sin(_clock * 9.0)), 5.0)
 	if highlight.has(String(b["action"])):
 		var pulse := 0.5 + 0.5 * sin(_clock * 6.0)
 		cv.draw_circle(p, r + 18.0 + 6.0 * pulse, Color(gold.r, gold.g, gold.b, 0.15 + 0.15 * pulse))

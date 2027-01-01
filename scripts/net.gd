@@ -355,7 +355,8 @@ func _send_snapshot() -> void:
 		elif at is String:
 			atk_name = String(at)
 		es.append([nid, 0, n.global_position, f.x, f.z, String(n.get("state")), atk_name, a.x, a.z,
-			float(n.get("hp")), float(n.get("max_hp")), bool(n.get("dead")), int(n.get("phase")) if n.get("phase") != null else 0])
+			float(n.get("hp")), float(n.get("max_hp")), bool(n.get("dead")), int(n.get("phase")) if n.get("phase") != null else 0,
+			n.get_node("Poise").pack() if n.has_node("Poise") else 1.0])
 	for g in gone:
 		_nodes.erase(g)
 	var GD = load("res://scripts/game_data.gd")
@@ -381,6 +382,8 @@ func _c_snap(hp: Array, es: Array, gone: Array, dust: int) -> void:
 		if n == null or not is_instance_valid(n):
 			continue
 		n.net_apply(e)
+		if e.size() > 13 and n.has_node("Poise"):
+			n.get_node("Poise").unpack(float(e[13]))
 	for g in gone:
 		var n = _nodes.get(int(g))
 		if n != null and is_instance_valid(n) and not bool(n.get("dead")):
@@ -436,6 +439,26 @@ func _h_hit(nid: int, dmg: float, dir: Vector3, kb: float, heavy: bool, crit: bo
 	var n = _nodes.get(nid)
 	if n != null and is_instance_valid(n) and not bool(n.get("dead")):
 		n.take_hit(dmg, dir, kb, heavy, crit)
+
+
+## client'ın vuruşunun denge hasarı (poise.gd)
+func send_poise(n: Node, v: float) -> void:
+	if is_client() and n.has_meta("nid"):
+		rpc_id(1, "_h_poise", int(n.get_meta("nid")), v)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func _h_poise(nid: int, v: float) -> void:
+	var n = _nodes.get(nid)
+	if n != null and is_instance_valid(n) and n.get("puppet") != true:
+		var p = n.get_node_or_null("Poise")
+		if v >= 0.0:
+			load("res://scripts/poise.gd").hit(n, minf(v, 120.0))
+		elif p != null and p.kneeling:
+			if v <= -100.0:
+				p.finish()
+			else:
+				p.hold(minf(-v, 2.0))
 
 
 ## host'taki kopya kahraman hasar aldı: client'taki asıl kahramana uygula

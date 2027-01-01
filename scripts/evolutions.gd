@@ -1464,6 +1464,7 @@ class NoonRing extends EvoNode:
 					to.y = 0.0
 					if to.length() < radius + float(e.radius):
 						e.take_hit(dmg, to.normalized() if to.length() > 0.1 else Vector3.FORWARD, 2.5, true)
+						load("res://scripts/poise.gd").hit(e, 40.0)
 						if hero != null and is_instance_valid(hero):
 							hero._on_dealt(dmg, e)
 				Fx.flash_light(global_position + Vector3(0, 1.0, 0), Color(1.0, 0.8, 0.35), 5.0, radius * 2.0, 0.35)

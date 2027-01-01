@@ -63,6 +63,7 @@ func _physics_process(delta: float) -> void:
             if hud._card_t < 0.0 and not hero.frozen and (not is_instance_valid(hero2) or not hero2.frozen):
                 _waiting_for_intro = false
     _hold_minions(delta)
+    _tend_poise()
     super._physics_process(delta)
 
 # A hit lights the body up but keeps its own colours. This node runs after the
@@ -95,7 +96,7 @@ func _add_flash_cap() -> void:
 # the player's computer; testers may send it by hand.
 const LOG_PATH := "user://oda_kaydi.jsonl"
 const LOG_MAX := 1000000
-var _log := {"hasar": 0, "savusturma": 0, "kacis": 0, "kusursuz": 0}
+var _log := {"hasar": 0, "savusturma": 0, "kacis": 0, "kusursuz": 0, "diz": 0, "bitirici": 0, "yuklenen": 0}
 var _log_t0 := 0
 var _log_hp := 0.0
 var _logged := false
@@ -108,6 +109,8 @@ func _log_start() -> void:
     hero.hurt.connect(func(): _log["hasar"] += 1)
     hero.parried.connect(func(): _log["savusturma"] += 1)
     hero.dodged.connect(func(_p): _log["kacis"] += 1)
+    hero.finished.connect(func(_foe): _log["bitirici"] += 1)
+    hero.charged.connect(func(): _log["yuklenen"] += 1)
     hero.perfect_dodge.connect(func(): _log["kusursuz"] += 1)
 
 func _log_end(result: String) -> void:
@@ -182,3 +185,33 @@ func _ready() -> void:
     super._ready()
     _add_flash_cap()
     _log_start()
+
+
+# BALANCE: large foes carry a thin pale line; an empty line brings them to their knees.
+const Poise = preload("res://scripts/poise.gd")
+
+func _tend_poise() -> void:
+    var main = boss if is_instance_valid(boss) else (hud.boss if hud != null and is_instance_valid(hud.boss) else null)
+    var kneels := 0
+    for foe in get_tree().get_nodes_in_group("enemies"):
+        if not is_ancestor_of(foe):
+            continue
+        Poise.attach(foe, main)
+        var p = foe.get_node_or_null("Poise")
+        if p == null:
+            continue
+        kneels += p.breaks
+        if p.kneeling and not bool(GameData.hints.get("finisher", false)):
+            GameData.mark_hint("finisher")
+            hud.show_hint("FINISHER", "The foe is on its knees. Step close and use your heavy attack for a finishing blow.", Poise.LINE, 7.0)
+        if p.value < p.maxv * 0.8 and not bool(GameData.hints.get("poise", false)):
+            GameData.mark_hint("poise")
+            hud.show_hint("BALANCE", "Heavy attacks, parries and counters drain the pale line. Empty it and the foe kneels: double damage.", Poise.LINE, 7.0)
+    if kneels > _kneels_live:
+        _log["diz"] += kneels - _kneels_live
+    _kneels_live = kneels
+    if hero.heavies >= 4 and not bool(GameData.hints.get("charge", false)) and bool(GameData.hints.get("poise", false)) and String(hero.evo) != "evo_noon":
+        GameData.mark_hint("charge")
+        hud.show_hint("CHARGED BLOW", "Hold your heavy attack and let go the moment the weapon turns white: double damage, double balance.", Poise.LINE, 8.0)
+
+var _kneels_live := 0

@@ -11,6 +11,8 @@ signal hp_changed(hp: float, max_hp: float)
 signal hurt
 signal died
 signal parried
+signal charged              # dolu ağır bırakıldı (charged.gd)
+signal finished(foe)        # bitirici indi (finisher.gd)
 signal dodged(parryable: bool)
 signal perfect_dodge   # kızıl saldırıdan son anda kaçıldı (perfect_dodge.gd)
 signal swung(aim: Vector3, rng: float, half_arc: float)   # Adım 18: sönük yıldız vuruşu duyar (düşman listesine girmez)   # atılma dokunulmazlığı sırasında gelen saldırı boşa çıktı (öğretici)
@@ -25,6 +27,9 @@ const Stats = preload("res://scripts/hero_stats.gd")
 const GameData = preload("res://scripts/game_data.gd")
 const Retro = preload("res://scripts/retro.gd")
 const WBoons = preload("res://scripts/weapon_boons.gd")
+const Poise = preload("res://scripts/poise.gd")
+const Finisher = preload("res://scripts/finisher.gd")
+const Charged = preload("res://scripts/charged.gd")
 const Perfect = preload("res://scripts/perfect_dodge.gd")
 
 const BASE_HP := 100.0
@@ -108,6 +113,12 @@ var _dash_win := 0.0             # >0 iken sol/sağ tık atılma hamlesi başlat
 var _counter_until := -1.0       # karşı vuruş penceresinin bitişi (Fx.unscaled_t)
 var _crit_force := false
 var _hop_on := false
+var chg_t := -1.0            # ağır yükleme süresi; -1: beklemiyor (charged.gd)
+var chg_done := false
+var chg_pow := 1.0
+var chg_w := 0.0
+var heavies := 0             # bu odada yapılan ağır saldırı
+var fin: Dictionary = {}         # süren bitirici (finisher.gd)
 var combo_count := 0             # HUD kombo sayacı
 var combo_t := 0.0
 var combo_pop := 0.0
@@ -508,6 +519,8 @@ func _physics_process(delta: float) -> void:
 		move_and_slide()
 		return
 	_heartbeat(delta)
+	if chg_w > 0.0 and state != "attack":
+		Charged.reset(self)      # darbe yedi ya da atıldı: yük boşa gitti
 	if _hop_on and state != "attack":
 		_hop_on = false
 		_leap_h = 0.0
@@ -558,6 +571,8 @@ func _physics_process(delta: float) -> void:
 	match state:
 		"attack":
 			_tick_attack(delta, move)
+		"finish":
+			Finisher.tick(self, delta)
 		"parry":
 			_parry_t -= delta
 			velocity = velocity.move_toward(Vector3.ZERO, 40.0 * delta)
@@ -678,6 +693,11 @@ func _read_actions(move: Vector3) -> void:
 			_queued = "fire"
 	# F kuralı (GDD §8): durak/kapı menzilinde klavye F'si yalnızca etkileşimdir (sağ/orta tık her zaman ağır)
 	var f_blocked := interact_near and pad_dev < 0 and Input.is_physical_key_pressed(KEY_F)
+	if _jp("heavy") and not f_blocked and (state == "free" or _recovering()) and Finisher.start(self):
+		return
+	if _jp("heavy") and not f_blocked and state == "attack" and heavy_cd > 0.0 and Finisher.target(self) != null:
+		_queued = "heavy"   # bitirici bekleme süresini beklemez
+		return
 	if _jp("heavy") and heavy_cd <= 0.0 and not f_blocked:
 		if state == "free" and _dash_win > 0.0:
 			_start_move("dash_heavy")
@@ -859,6 +879,9 @@ func _start_attack(a: Dictionary, kind := "") -> void:
 	_atk_t = 0.0
 	_atk_hit = false
 	_queued = ""
+	Charged.reset(self)
+	if hv:
+		heavies += 1
 	_hit_this_swing.clear()
 	_soft_aim(float(a["wind"]) * _speed_k() + float(a["act"]) * _speed_k() + 0.05)
 	pivot.rotation.y = atan2(-aim.x, -aim.z)
@@ -935,6 +958,8 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 	var wind := float(_atk["wind"]) * k
 	var act := float(_atk["act"]) * k
 	var rec := float(_atk["rec"]) * k
+	if Charged.tick(self, delta, move, wind):
+		return
 	if _atk.has("hop"):
 		# sıçrayıp yere vuruş: hazırlık + vuruş boyunca havada, vuruş anında yere iner
 		var tot := maxf(wind + act * 0.5, 0.01)
@@ -952,6 +977,10 @@ func _tick_attack(delta: float, move: Vector3) -> void:
 	if _atk_t >= wind + act + rec * 0.45 and _queued != "":
 		var q := _queued
 		_queued = ""
+		if q == "heavy" and Finisher.start(self):
+			return
+		if q == "heavy" and heavy_cd > 0.0:
+			return   # bitirici için sıraya girmişti, düşman kalktı
 		if q == "heavy" and _atk_kind == "combo" and last_combo_idx == 1:
 			_start_move("combo_heavy")   # 2. vuruştan sonra sağ tık: kombo ağırı
 			return
@@ -1011,7 +1040,9 @@ func _do_hit() -> void:
 		bonus = float(st["finisher_dmg"])
 	else:
 		bonus = float(st["combo_dmg"])
-	var xm := _attack_mult(heavy)
+	var xm := _attack_mult(heavy) * chg_pow
+	if chg_pow > 1.0:
+		rng *= 1.15
 	_crit_force = kind == "counter"   # karşı vuruş her zaman kritik
 	if heavy and wb.has("hv_pull"):
 		_heavy_pull()
@@ -1020,6 +1051,7 @@ func _do_hit() -> void:
 	swung.emit(aim, 14.0 if bool(kit.get("ranged", false)) else rng, 0.2 if bool(kit.get("ranged", false)) else half_arc)
 	if bool(kit.get("ranged", false)):
 		_fire_arrows(bonus, finisher, heavy, xm)
+		Charged.land(self, 0, rng)
 		_crit_force = false
 		_move_fx(kind, rng)
 		return
@@ -1063,6 +1095,7 @@ func _do_hit() -> void:
 			Fx.sparks(e.global_position + Vector3(0, 1.1, 0) - dir * 0.3, -dir, true)
 		if bool(st["burn"]) and not e.dead and e.has_method("apply_burn"):
 			e.apply_burn(5.0 * (1.0 + float(st["damage"]) / 100.0), 3.0)
+		Poise.hit(e, Poise.power(kind, _atk, heavy, finisher, _perfect_swing) * chg_pow)
 		_on_dealt(dmg, e)
 		_after_hit(dmg, e, heavy)
 		hits += 1
@@ -1079,6 +1112,8 @@ func _do_hit() -> void:
 			Fx.shake_dir(0.45, aim)
 			Sfx.play("finisher", -6.0, 0.04, 0, _swing_pitch() * 1.2)
 		_impact_sound(finisher or any_crit)
+	Charged.land(self, hits, rng)
+	if hits > 0:
 		if any_crit:
 			Sfx.play("crit", -9.0, 0.05, 40)
 
@@ -1223,12 +1258,13 @@ func _fire_arrows(bonus: float, finisher: bool, heavy: bool, xm := 1.0) -> void:
 		ar.pierce = int(_atk.get("pierce", 0))
 		ar.kb = float(_atk["kb"])
 		ar.heavy = heavy
+		ar.poise = Poise.power(_atk_kind, _atk, heavy, finisher, _perfect_swing) * chg_pow / float(n)
 		ar.col = _col
 		if heavy and wb.has("hv_star"):
 			ar.pierce = 99
 			ar.explode_r = 2.4
 			ar.big = true
-		if bool(_atk.get("big", false)):
+		if bool(_atk.get("big", false)) or chg_pow > 1.0:
 			ar.big = true
 		if not heavy and wb.has("atk_ricochet"):
 			ar.bounces = 1
@@ -1700,7 +1736,7 @@ func _strike_pose() -> void:
 	var time := _atk_t/_speed_k()
 	var wind := maxf(0.001,float(_atk.wind))
 	var active := maxf(0.001,float(_atk.act))
-	var push := smoothstep(0.0,wind,time)
+	var push := maxf(smoothstep(0.0,wind,time),chg_w if not _atk_hit else 0.0)
 	var sweep := smoothstep(wind,wind+active,time)
 	var release := smoothstep(wind+active,wind+active+maxf(0.001,float(_atk.rec)),time)
 	var weight := push*(1.0-release)
@@ -1746,6 +1782,9 @@ func _pose_weapon(delta: float) -> void:
 	_deflect = maxf(0,_deflect-delta*6.0)
 	if state=="attack":
 		_strike_pose()
+		Charged.pose(self)
+	elif state=="finish":
+		Finisher.pose(self)
 	elif state=="cast":
 		var w := smoothstep(0,0.12,_cast_t)
 		sh_r.rotation.x = lerpf(sh_r.rotation.x,2.55,w)
@@ -1963,7 +2002,7 @@ func _slash_col() -> Color:
 
 ## Kusursuz kaçıştan sonraki saldırı ay ışığına çalar
 func _swing_tint(c: Color) -> Color:
-	return c.lerp(Perfect.MOON.lerp(Color.WHITE, 0.4), 0.7) if _perfect_swing else c
+	return c.lerp(Perfect.MOON.lerp(Color.WHITE, 0.4), 0.7) if _perfect_swing or chg_pow > 1.0 else c
 
 
 func apply_slow(mult: float, dur: float) -> void:
