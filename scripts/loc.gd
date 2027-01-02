@@ -13,7 +13,7 @@ const TR := {
 	"BEGIN THE JOURNEY": "YOLCULUĞA BAŞLA",
 	"SETTINGS": "AYARLAR",
 	"QUIT": "ÇIKIŞ",
-	"v0.23 · test build": "v0.23 · test sürümü",
+	"v0.24 · test build": "v0.24 · test sürümü",
 	"Volume": "Ses",
 	"Music": "Müzik",
 	"Master volume": "Ana ses",

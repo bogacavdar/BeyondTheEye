@@ -1,10 +1,10 @@
 # Proje durumu
 
-Güncellendi: 1 Ocak 2027. Yayındaki sürüm **0.23** (1 Ocak 2027). Biten adımlar: [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md), yalnız arama için.
+Güncellendi: 2 Ocak 2027. Yayındaki sürüm **0.24** (2 Ocak 2027). Biten adımlar: [docs/DURUM_GECMISI.md](docs/DURUM_GECMISI.md), yalnız arama için.
 
 ## Genel
 
-- Godot 4.7.2. 0.23: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
+- Godot 4.7.2. 0.24: https://github.com/bogacavdar/BeyondTheEye/releases/latest (Windows zip, Android APK, fragman, müzik asılları). Paketler `Fix13/windows` ve `Fix13/android` içinde de var. Depo kökü bu klasörün aynısıdır; Fix13 belgeleri depoda `belgeler/`, levhalar `Gorseller/` altındadır.
 - **Yön: dövüş ve vuruş hissi.** Sıra [docs/DOVUS_PLANI.md](docs/DOVUS_PLANI.md): 1. adım (kusursuz kaçış) 0.21 ile, 2., 3. ve 4. adım (denge kırma, bitirici, yüklenen ağır) 0.22 ile yayında; 5. adım (düşman ritmi) 0.23 ile yayında. Planın bütün adımları bitti.
 - [Yol haritası](ROADMAP.md): 11–21. adımlar tamamlandı, 22. adım (gerçek oyuncu testleri ve optimizasyon) kaldı.
 - Kontrol: hızlı `./tools/Verify.ps1`, kapsamlı `./tools/Verify.ps1 -Full`, Windows paketi `./tools/Export-Windows.ps1`.

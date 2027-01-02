@@ -11,6 +11,7 @@ static var legacy_cues := false   # Adım 16b öncesi saldırı işareti kenarı
 static var volume := 0.6        # ana ses
 static var sfx_volume := 0.6    # efektler
 static var fullscreen := false
+static var _fs_moved := false   # bir kerelik "PC tam ekran açılır" geçişi yapıldı mı (kaydedilir)
 
 ## Harita listesi. Yeni harita eklendikçe buraya yazılır.
 const MAPS := [
@@ -168,6 +169,26 @@ static func map_info(id: String) -> Dictionary:
 	return MAPS[0]
 
 
+## PC'de yayınlanan oyun mu? (Godot'tan açılan denemeler ve çekimler, tarayıcı ve telefon hariç)
+static func pc_build() -> bool:
+	return OS.has_feature("template") and not is_web()
+
+
+## Pencereyle açılması istendi mi: BeyondTheEye.exe ++ --pencere
+static func want_fullscreen() -> bool:
+	return fullscreen and not OS.get_cmdline_user_args().has("--pencere")
+
+
+## PC'de oyun tam ekran açılır. Eski kayıtlarda "pencere" yazdığı için bir kez çevrilir;
+## sonra oyuncunun seçimi (Ayarlar ya da Alt+Enter) korunur.
+static func _fullscreen_once(pc: bool) -> bool:
+	if _fs_moved or not pc:
+		return false
+	_fs_moved = true
+	fullscreen = true
+	return true
+
+
 static func apply_settings() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.001)
@@ -175,7 +196,7 @@ static func apply_settings() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps = max_fps
 	Sfx.set_bus_volume("SFX", sfx_volume)
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if want_fullscreen() else DisplayServer.WINDOW_MODE_WINDOWED)
 	if is_web():
 		# tarayıcı sürümü: 3D daha düşük çözünürlükte çizilir, kenar yumuşatma kapalı (akıcılık için)
 		var tree := Engine.get_main_loop() as SceneTree
@@ -453,6 +474,8 @@ static func go_load() -> void:
 	else:
 		_read_settings(cfg)
 		slot = clampi(int(cfg.get_value("ayarlar", "last_slot", 1)), 1, SLOT_COUNT)
+	if _fullscreen_once(pc_build()):
+		_save_settings()
 	Loc.set_lang(lang)
 	_load_slot(slot)
 
@@ -464,6 +487,7 @@ static func _read_settings(cfg: ConfigFile) -> void:
 	music_muted = bool(cfg.get_value("ayarlar", "music_muted", music_muted))
 	shake_mult = float(cfg.get_value("ayarlar", "shake", shake_mult))
 	fullscreen = bool(cfg.get_value("ayarlar", "fullscreen", fullscreen))
+	_fs_moved = bool(cfg.get_value("ayarlar", "fs_moved", false))
 	vsync = bool(cfg.get_value("ayarlar", "vsync", vsync))
 	gfx_quality = int(cfg.get_value("ayarlar", "gfx", 1 if is_mobile() else 2))
 	max_fps = int(cfg.get_value("ayarlar", "max_fps", max_fps))
@@ -480,6 +504,7 @@ static func _save_settings() -> void:
 	cfg.set_value("ayarlar", "music_muted", music_muted)
 	cfg.set_value("ayarlar", "shake", shake_mult)
 	cfg.set_value("ayarlar", "fullscreen", fullscreen)
+	cfg.set_value("ayarlar", "fs_moved", _fs_moved)
 	cfg.set_value("ayarlar", "vsync", vsync)
 	cfg.set_value("ayarlar", "gfx", gfx_quality)
 	cfg.set_value("ayarlar", "max_fps", max_fps)

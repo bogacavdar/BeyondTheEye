@@ -152,6 +152,11 @@ PROJECT_STATUS.md 23 Aralık 2026'da kısaltıldı; eski ayrıntılı kayıt aş
 - **Denge kırma, bitirici ve yüklenen ağır saldırı.** Dövüş planının 2., 3. ve 4. adımı. Kurallar, sayılar ve ölçümler [docs/DOVUS_PLANI.md](DOVUS_PLANI.md); kod `scripts/poise.gd`, `scripts/finisher.gd`, `scripts/charged.gd`.
 - Testler: kural denetimleri altı silahta, bitirici 13 bossta, `evrim`, `odalar`, `hikaye`, `gizli` hata=0. Denenmedi: telefon, iki oyunculu, insan eli. Eski dosyalar `Fix13/work/denge/once_scripts_*`.
 
+## 0.24 (2 Ocak 2027)
+
+- **PC'de oyun tam ekran açılır** (Boğaç, 1 Ocak). Eski ayarında "pencere" yazan oyuncu bir kez çevrilir (`fs_moved`), sonra Ayarlar ya da Alt+Enter seçimi korunur. Godot'tan açılan denemeler, tarayıcı ve telefon değişmez; exe'yi pencerede açmak için `BeyondTheEye-Fix13-0.24.exe ++ --pencere`. Kod `scripts/game_data.gd`, denetim `work/denge/tamekran.gd`.
+- Oyunun penceresinde ve telefonda Godot simgesi yerine ay ve göz amblemi (`icon.png`).
+
 ## 0.23 (1 Ocak 2027)
 
 - **Windows kurulum dosyası ve kendiliğinden güncelleme.** Tek program hem kurar hem başlatır (`Fix13/paketleme/kurulum/Baslatici.cs`, GitHub'da `kurulum/`). Kullanıcı klasörüne kurar, yönetici izni istemez; son iki sürümü tutar, yeni sürüm açılışta çökerse öncekine döner. Sahte oyunla 13 denetim (`work/kurulum_test/dene.py`): hata 0. Dijital imza yok, Windows "bilinmeyen yayıncı" der.

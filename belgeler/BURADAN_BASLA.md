@@ -13,7 +13,7 @@ Güncel oyun yalnızca `Fix13` içindedir. Eski sürüm klasörleri 27 Aralık 2
 | `Gorseller/` | Karakter, boss, arena levhaları. En yenisi `LEVHA-evrim2.png` (gelişmiş silahlar, önce/sonra) |
 | `Ses_Ornek/` | Yeni ses efektlerinin dinleme dosyası |
 | `Fragman/BeyondTheEye_Fragman_TR.mp4` | Fragmanın son hali |
-| `windows/`, `android/` | Oynanabilir **0.23** (1 Ocak 2027): en güncel hâl. 0.16–0.22 dosyaları önceki sürümlerdir |
+| `windows/`, `android/` | Oynanabilir **0.24** (2 Ocak 2027): en güncel hâl. 0.16–0.23 dosyaları önceki sürümlerdir |
 | `Godot/assets/music/`, `Godot/audio/KAYNAKLAR.txt` | Müzikler; bütün seslerin kaynağı ve lisansı |
 | `MUZIK_LISTESI.md` | Müziklerin nerede çaldığı ve stil metinleri |
 | `Muzik_Gelen/` | Suno müziklerinin işlenmemiş asılları (WAV) |

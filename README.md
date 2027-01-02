@@ -9,13 +9,13 @@ Astroloji temalı, Hades tarzı bir aksiyon roguelite. Godot 4.7.2 ile yapılıy
 
 **Fragman:** https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye_Fragman_TR.mp4
 
-Güncel sürüm: **0.23 test sürümü** (1 Ocak 2027).
+Güncel sürüm: **0.24 test sürümü** (2 Ocak 2027).
 
 ## Windows’ta başlangıç
 
 **Kolay yol:** [BeyondTheEye-Kurulum.exe](https://github.com/bogacavdar/BeyondTheEye/releases/latest/download/BeyondTheEye-Kurulum.exe) dosyasını indir, aç, **Kur** düğmesine bas. Masaüstüne simge gelir; simgeye her bastığında yeni sürüm varsa kendiliğinden iner ve en yeni sürüm açılır.
 
-**Kurmadan oynamak için:** ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.23.exe** dosyasını aç. Kurulum gerekmez. Windows "bilinmeyen yayıncı" uyarısı verirse Ek bilgi > Yine de çalıştır seçeneğini kullan.
+**Kurmadan oynamak için:** ZIP dosyasını bir klasöre çıkar ve **BeyondTheEye-Fix13-0.24.exe** dosyasını aç. Kurulum gerekmez. Windows "bilinmeyen yayıncı" uyarısı verirse Ek bilgi > Yine de çalıştır seçeneğini kullan.
 
 **Altın uyarı gördüğünde** darbe gelmeden hemen önce Shift ile savuştur. **Kızıl uyarıda** Boşluk ile atıl; darbe inmeden tam önce atılırsan **kusursuz kaçış** olur: zaman yavaşlar, atılma hakkın döner, sonraki saldırın güçlenir. **Ağır saldırıyı basılı tut**, silah bembeyaz parladığı an bırak: iki kat vurur. İri bir düşman **dengesini kaybedip diz çökünce** yanındayken ağır saldırıya bas: **bitirici** hamle gelir. Bazı düşmanlar altın ve kızıl vuruşları **peş peşe dizer**: altını savuşturursan dizi kesilir, sonuna kadar dayanırsan düşman soluksuz ve açık kalır. Koşmaya devam etmek için hareket ederken Boşluk tuşunu basılı tut.
 
